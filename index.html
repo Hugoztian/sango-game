@@ -238,23 +238,50 @@ let mapCv=null,baseCv=null,mapSig="";const MRS=Math.min(1.4,4000/MW);
 function mkCv(){const c=document.createElement("canvas");c.width=Math.round(MW*MRS);c.height=Math.round(MH*MRS);const x=c.getContext("2d");x.setTransform(MRS,0,0,MRS,0,0);return[c,x]}
 const P2=s=>new Path2D(s);let MP=null;
 function mapPaths(){if(MP)return MP;MP={land:P2(MAPD.land),lake:P2(MAPD.lake),plat:P2(MAPD.plat),riv:MAPD.riv.map(([n,w,d])=>[n,w,P2(d)]),mt:MAPD.mt.map(([n,m,d])=>[n,m,P2(d)]),reg:MAPD.reg.map(P2),arc:MAPD.arc.map(([a,b,d])=>[a,b,P2(d)])};return MP}
-function paintBase(){const[c,x]=mkCv(),M=mapPaths();x.fillStyle="#2b4a6b";x.fillRect(0,0,MW,MH);x.fillStyle="#5f7d45";x.fill(M.land,"evenodd");
- x.save();x.clip(M.land,"evenodd");x.fillStyle="rgba(122,100,66,.45)";x.fill(M.plat);x.restore();baseCv=c}
+function paintBase(){const[c,x]=mkCv(),M=mapPaths();
+ /* 海面：由北至南微漸層 */{const g=x.createLinearGradient(0,0,0,MH);g.addColorStop(0,"#31577a");g.addColorStop(1,"#244262");x.fillStyle=g;x.fillRect(0,0,MW,MH)}
+ /* 3D：陸地投影於海面＋厚度（崖壁） */
+ x.save();x.shadowColor="rgba(0,10,30,.55)";x.shadowBlur=16*MRS;x.shadowOffsetX=3*MRS;x.shadowOffsetY=9*MRS;x.fillStyle="#2f2a1c";x.fill(M.land,"evenodd");x.restore();
+ x.save();x.translate(0,5);x.fillStyle="#3d3524";x.fill(M.land,"evenodd");x.translate(0,-2.5);x.fillStyle="#52472e";x.fill(M.land,"evenodd");x.restore();
+ {const g=x.createLinearGradient(0,0,MW*.5,MH);g.addColorStop(0,"#6f8f50");g.addColorStop(.5,"#5f7d45");g.addColorStop(1,"#506c3a");x.fillStyle=g;x.fill(M.land,"evenodd")}
+ x.save();x.clip(M.land,"evenodd");x.fillStyle="rgba(122,100,66,.45)";x.fill(M.plat);
+ /* 高原抬升：邊緣高光與陰影 */x.lineJoin="round";x.translate(2,2);x.strokeStyle="rgba(255,240,200,.28)";x.lineWidth=3;x.stroke(M.plat);x.translate(-5,-5);x.strokeStyle="rgba(30,20,8,.22)";x.lineWidth=5;x.stroke(M.plat);x.translate(3,3);
+ /* 海岸立體：西北側受光、東南側背光 */x.lineWidth=5;x.translate(3,3);x.strokeStyle="rgba(255,250,225,.20)";x.stroke(M.land);x.translate(-6,-6);x.strokeStyle="rgba(10,20,10,.28)";x.stroke(M.land);x.translate(3,3);
+ x.restore();baseCv=c}
+/* 山脈立體：沿山脊取樣，畫出左亮右暗的小山峰（以山脈編號為種子，固定不隨機） */
+function relief(x,M){const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};const pk=[];
+ MAPD.mt.forEach(([n,m,d],mi)=>{const q=d.slice(1).split("L").map(v=>v.split(" ").map(Number)),R=rng(mi*977+13),step=m?15:13;
+  for(let i=0;i<q.length-1;i++){const[ax,ay]=q[i],[bx,by]=q[i+1],L=Math.hypot(bx-ax,by-ay)||1,nx=-(by-ay)/L,ny=(bx-ax)/L;for(let t=R()*step*.6;t<L;t+=step*(.75+R()*.6)){const o=(R()-.5)*(m?14:9),sz=(m?8.5:6.5)*(.75+R()*.6);pk.push([ax+(bx-ax)*t/L+nx*o,ay+(by-ay)*t/L+ny*o,sz])}}});
+ pk.sort((a,b)=>a[1]-b[1]);x.save();x.clip(M.land,"evenodd");
+ pk.forEach(([px,py,h])=>{const w=h*.95;x.fillStyle="rgba(20,12,4,.28)";x.beginPath();x.ellipse(px+h*.35,py+1,w*1.15,h*.22,0,0,7);x.fill();
+  x.fillStyle="#b9a67a";x.beginPath();x.moveTo(px,py-h);x.lineTo(px-w,py);x.lineTo(px+w*.1,py);x.closePath();x.fill();
+  x.fillStyle="#6a5636";x.beginPath();x.moveTo(px,py-h);x.lineTo(px+w*.1,py);x.lineTo(px+w,py);x.closePath();x.fill();
+  if(h>8){x.fillStyle="rgba(255,255,255,.75)";x.beginPath();x.moveTo(px,py-h);x.lineTo(px-w*.28,py-h*.68);x.lineTo(px+w*.05,py-h*.72);x.lineTo(px+w*.26,py-h*.66);x.closePath();x.fill()}});
+ x.restore()}
 function paintMap(){const M=mapPaths();if(!baseCv)paintBase();if(!mapCv){mapCv=$("#mapcv");mapCv.width=baseCv.width;mapCv.height=baseCv.height}const x=mapCv.getContext("2d");x.setTransform(1,0,0,1,0,0);x.drawImage(baseCv,0,0);x.setTransform(MRS,0,0,MRS,0,0);
  const own=i=>G.cities[i].f;x.save();x.clip(M.land,"evenodd");M.reg.forEach((p,i)=>{x.globalAlpha=own(i)<0?.18:.38;x.fillStyle=fcol(own(i));x.fill(p,"evenodd")});x.restore();x.globalAlpha=1;
+ /* 山丘光影：西北亮、東南暗的整體光照 */x.save();x.clip(M.land,"evenodd");{const g=x.createLinearGradient(0,0,MW,MH);g.addColorStop(0,"rgba(255,246,214,.13)");g.addColorStop(.5,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(0,8,24,.18)");x.fillStyle=g;x.fillRect(0,0,MW,MH)}x.restore();
  x.fillStyle="#3d6a93";x.fill(M.lake,"evenodd");x.lineCap=x.lineJoin="round";
- M.mt.forEach(([n,m,p])=>{x.strokeStyle="rgba(92,70,42,.42)";x.lineWidth=m?22:14;x.stroke(p);x.strokeStyle="rgba(60,44,26,.7)";x.lineWidth=m?3:2;x.setLineDash([2,7]);x.stroke(p);x.setLineDash([])});
+ x.save();x.clip(M.lake,"evenodd");x.translate(2,3);x.strokeStyle="rgba(0,10,30,.45)";x.lineWidth=5;x.stroke(M.lake);x.restore();
+ M.mt.forEach(([n,m,p])=>{x.strokeStyle="rgba(92,70,42,.34)";x.lineWidth=m?22:14;x.stroke(p);x.strokeStyle="rgba(255,240,200,.12)";x.lineWidth=m?10:6;x.translate(-2,-2);x.stroke(p);x.translate(2,2)});relief(x,M);
  x.strokeStyle="#7fb3e6";M.riv.forEach(([n,w,p])=>{x.globalAlpha=w>=3?.85:.6;x.lineWidth=w;x.stroke(p)});x.globalAlpha=1;
  M.arc.forEach(([a,b,p])=>{const diff=own(a)!=own(b);x.strokeStyle=diff?"rgba(26,15,5,.85)":"rgba(244,236,216,.35)";x.lineWidth=diff?3:1;x.stroke(p)});
  x.textAlign="center";x.font="15px sans-serif";MAPD.mt.forEach(([n,m,d])=>{const q=d.slice(1).split("L").map(v=>v.split(" ").map(Number)),k=q[q.length>>1];x.fillStyle="rgba(232,220,192,.75)";x.font=(m?"bold 16px":"14px")+" sans-serif";x.fillText(n,k[0],k[1]-14)});
  MLAB.forEach(([n,lo,la,t])=>{const[px,py]=GEO(lo,la);x.font=t==2?"italic 22px serif":t==3?"bold 20px sans-serif":"15px sans-serif";x.fillStyle=t==3?"rgba(232,220,192,.6)":"rgba(191,224,255,.9)";x.fillText(n,px,py)})}
 
 function drawMap(){const svg=$("#map");const sig=G.cities.map(c=>c.f).join()+"|"+G.factions.map(F=>F.col).join();if(sig!=mapSig||!mapCv){mapSig=sig;paintMap()}
- let h=`<defs><filter id="sh"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity=".6"/></filter></defs>`;
+ let h=`<defs><filter id="sh"><feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-opacity=".6"/></filter><linearGradient id="cTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset=".55" stop-color="#efe6d0"/><stop offset="1" stop-color="#d3c6a4"/></linearGradient></defs>`;
  CITY.forEach(([n,bx,by,tx,ty])=>{if(Math.hypot(bx-tx,by-ty)>3)h+=`<line x1="${bx}" y1="${by}" x2="${tx}" y2="${ty}" stroke="#2a1a0e" stroke-width="2"/>`;h+=`<circle cx="${tx}" cy="${ty}" r="4" fill="#2a1a0e" stroke="#efe6d0" stroke-width="1.5"/>`});
- ROADS.forEach(([a,b])=>{const p=G.cities.find(c=>c.n==a),q=G.cities.find(c=>c.n==b);h+=`<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke="#d9c08a" stroke-width="4" stroke-dasharray="8 5" opacity=".75"/>`});
- G.cities.forEach(c=>{const s=selCity==c.id;h+=`<g data-c="${c.id}" filter="url(#sh)"><circle cx="${c.x}" cy="${c.y}" r="34" fill="transparent"/><rect x="${c.x-20}" y="${c.y-16}" width="40" height="32" rx="6" fill="#efe6d0" stroke="${s?"#ffd700":"#2a1a0e"}" stroke-width="${s?5:3}"/><text x="${c.x}" y="${c.y+6}" text-anchor="middle" font-size="${c.n.length>1?15:18}" font-weight="bold" fill="#2a1a0e">${c.n}</text><text x="${c.x}" y="${c.y+32}" text-anchor="middle" font-size="12" fill="#fff" stroke="#000" stroke-width=".6">${(c.troops/1000).toFixed(1)}k</text></g>`});
+ ROADS.forEach(([a,b])=>{const p=G.cities.find(c=>c.n==a),q=G.cities.find(c=>c.n==b);const d=roadD(p,q);h+=`<g pointer-events="none" fill="none" stroke-linecap="round"><path d="${d}" transform="translate(0 2.5)" stroke="rgba(0,0,0,.32)" stroke-width="7"/><path d="${d}" stroke="#5a4426" stroke-opacity=".6" stroke-width="6"/><path d="${d}" stroke="#e6d09c" stroke-width="3.6" stroke-dasharray="8 5" opacity=".92"/></g>`});
+ G.cities.forEach(c=>{const s=selCity==c.id;h+=`<g data-c="${c.id}"><ellipse cx="${c.x+3}" cy="${c.y+19}" rx="25" ry="7" fill="rgba(0,0,0,.4)"/><g filter="url(#sh)"><circle cx="${c.x}" cy="${c.y}" r="34" fill="transparent"/><rect x="${c.x-20}" y="${c.y-12}" width="40" height="32" rx="6" fill="#8a7a58" stroke="#2a1a0e" stroke-width="3"/><rect x="${c.x-20}" y="${c.y-16}" width="40" height="32" rx="6" fill="url(#cTop)" stroke="${s?"#ffd700":"#2a1a0e"}" stroke-width="${s?5:3}"/><rect x="${c.x-17}" y="${c.y-13.5}" width="34" height="3" rx="1.5" fill="#fff" opacity=".55"/></g><text x="${c.x}" y="${c.y+6}" text-anchor="middle" font-size="${c.n.length>1?15:18}" font-weight="bold" fill="#2a1a0e">${c.n}</text><text x="${c.x}" y="${c.y+32}" text-anchor="middle" font-size="12" fill="#fff" stroke="#000" stroke-width=".6">${(c.troops/1000).toFixed(1)}k</text></g>`});
  svg.innerHTML=h}
+/* 道路曲線：以兩城名稱雜湊為種子的三次貝茲曲線（每條路固定、重載不變；僅繪圖用，不影響遊戲邏輯） */
+const ROAD_CACHE=new Map();
+function roadD(p,q){const k=p.n+"-"+q.n+"@"+p.x+","+p.y+","+q.x+","+q.y;let r=ROAD_CACHE.get(k);if(r)return r;
+ let a=2166136261;for(const ch of k){a^=ch.charCodeAt(0);a=Math.imul(a,16777619)}const rnd=()=>{a=Math.imul(a^a>>>15,2246822519);a=Math.imul(a^a>>>13,3266489917);a^=a>>>16;return(a>>>0)/4294967296};
+ const dx=q.x-p.x,dy=q.y-p.y,L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L,amp=Math.min(36,L*.12),sgn=rnd()<.5?-1:1,s2=rnd()<.35?-1:1;
+ const o1=sgn*amp*(.45+rnd()*.75),o2=sgn*s2*amp*(.3+rnd()*.7),t1=.28+rnd()*.1,t2=.62+rnd()*.1;
+ const f=v=>v.toFixed(1);r=`M${f(p.x)} ${f(p.y)}C${f(p.x+dx*t1+nx*o1)} ${f(p.y+dy*t1+ny*o1)} ${f(p.x+dx*t2+nx*o2)} ${f(p.y+dy*t2+ny*o2)} ${f(q.x)} ${f(q.y)}`;ROAD_CACHE.set(k,r);return r}
 function applyView(){$("#mapc").style.transform=`translate(${view.x}px,${view.y}px) scale(${view.s})`}
 function fitMap(center){const w=$("#mapwrap"),W=w.clientWidth,H=w.clientHeight;view.s=cl(Math.min(W/1000,H/860)*1.6,.2,3);const c=center??(facCities(0).find(c=>c.id==O(G.factions[0].lord).c)||facCities(0)[0]||G.cities[0]);view.x=W/2-c.x*view.s;view.y=H/2-c.y*view.s;applyView()}
 (function(){const w=$("#mapwrap");const P=new Map();let moved=0,downT=null,pinch=null;
