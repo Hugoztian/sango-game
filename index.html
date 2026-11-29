@@ -309,7 +309,7 @@ function paintMap(){const M=mapPaths();if(!baseCv)paintBase();if(!mapCv){mapCv=$
 function drawMap(){const svg=$("#map");const sig=G.cities.map(c=>c.f).join()+"|"+G.factions.map(F=>F.col).join();if(sig!=mapSig||!mapCv){mapSig=sig;paintMap()}
  let h=`<defs><filter id="sh"><feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-opacity=".6"/></filter><linearGradient id="cTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset=".55" stop-color="#efe6d0"/><stop offset="1" stop-color="#d3c6a4"/></linearGradient></defs>`;
  CITY.forEach(([n,bx,by,tx,ty])=>{if(Math.hypot(bx-tx,by-ty)>3)h+=`<line x1="${bx}" y1="${by}" x2="${tx}" y2="${ty}" stroke="#2a1a0e" stroke-width="2"/>`;h+=`<circle cx="${tx}" cy="${ty}" r="4" fill="#2a1a0e" stroke="#efe6d0" stroke-width="1.5"/>`});
- let brs="";ROADS.forEach(([a,b])=>{const p=G.cities.find(c=>c.n==a),q=G.cities.find(c=>c.n==b);const R=roadGeo(p,q),d=R.d;h+=`<g pointer-events="none" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${d}" transform="translate(0 2.5)" stroke="rgba(0,0,0,.32)" stroke-width="7"/><path d="${d}" stroke="#5a4426" stroke-opacity=".6" stroke-width="6"/><path d="${d}" stroke="#e6d09c" stroke-width="3.6" stroke-dasharray="8 5" opacity=".92"/></g>`;
+ let brs="";ROADS.forEach(([a,b])=>{const p=G.cities.find(c=>c.n==a),q=G.cities.find(c=>c.n==b);const R=roadGeo(p,q),d=R.d;h+=`<g pointer-events="none" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${d}" transform="translate(0 2)" stroke="rgba(0,0,0,.26)" stroke-width="5.5"/><path d="${d}" stroke="#4e3b22" stroke-opacity=".55" stroke-width="4.6"/><path d="${d}" stroke="#d8c38e" stroke-width="2.6" stroke-dasharray="9 6" opacity=".85"/></g>`;
   R.br.forEach(([bx,by,ang,len])=>{const l=Math.max(12,Math.min(20,len+8)).toFixed(0),hl=(l/2).toFixed(1);brs+=`<g pointer-events="none" transform="translate(${bx.toFixed(1)} ${by.toFixed(1)}) rotate(${ang.toFixed(0)})"><rect x="${-hl}" y="-3.6" width="${l}" height="7.2" rx="1.5" fill="rgba(0,0,0,.35)" transform="translate(1 2)"/><rect x="${-hl}" y="-3.6" width="${l}" height="7.2" rx="1.5" fill="#9a7444" stroke="#2a1a0e" stroke-width="1"/><path d="M${-hl} -3.6H${hl}M${-hl} 3.6H${hl}" stroke="#e8d3a2" stroke-width="1.1"/></g>`})});h+=brs;
  G.cities.forEach(c=>{const s=selCity==c.id;h+=`<g data-c="${c.id}"><ellipse cx="${c.x+3}" cy="${c.y+19}" rx="25" ry="7" fill="rgba(0,0,0,.4)"/><g filter="url(#sh)"><circle cx="${c.x}" cy="${c.y}" r="34" fill="transparent"/><rect x="${c.x-20}" y="${c.y-12}" width="40" height="32" rx="6" fill="#8a7a58" stroke="#2a1a0e" stroke-width="3"/><rect x="${c.x-20}" y="${c.y-16}" width="40" height="32" rx="6" fill="url(#cTop)" stroke="${s?"#ffd700":"#2a1a0e"}" stroke-width="${s?5:3}"/><rect x="${c.x-17}" y="${c.y-13.5}" width="34" height="3" rx="1.5" fill="#fff" opacity=".55"/></g><text x="${c.x}" y="${c.y+6}" text-anchor="middle" font-size="${c.n.length>1?15:18}" font-weight="bold" fill="#2a1a0e">${c.n}</text><text x="${c.x}" y="${c.y+32}" text-anchor="middle" font-size="12" fill="#fff" stroke="#000" stroke-width=".6">${(c.troops/1000).toFixed(1)}k</text></g>`});
  svg.innerHTML=h}
@@ -340,22 +340,38 @@ function tgPath(ax,ay,bx,by){const g=terrGrid(),W=g.W,H=g.H,N=W*H,cs=g.cs,s=tgAt
 function plLen(P){let L=0;for(let i=1;i<P.length;i++)L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);return L}
 function resample(P,step){const L=plLen(P),n=Math.max(2,Math.round(L/step)),out=[P[0]];let seg=0,acc=0;for(let k=1;k<n;k++){const target=L*k/n;while(seg<P.length-2&&acc+Math.hypot(P[seg+1][0]-P[seg][0],P[seg+1][1]-P[seg][1])<target){acc+=Math.hypot(P[seg+1][0]-P[seg][0],P[seg+1][1]-P[seg][1]);seg++}const a=P[seg],b=P[seg+1],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=(target-acc)/l;out.push([a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u])}out.push(P[P.length-1]);return out}
 function smoothPl(P,it){for(let r=0;r<it;r++){const Q=P.map(p=>p.slice());for(let i=1;i<P.length-1;i++){Q[i][0]=(P[i-1][0]+2*P[i][0]+P[i+1][0])/4;Q[i][1]=(P[i-1][1]+2*P[i][1]+P[i+1][1])/4}P=Q}return P}
-/* 道路：沿地形最省路徑（繞山・沿河岸・過河一次且近垂直），再加入隨長度增加的蜿蜒（約每70px一彎，2～6彎，左右交替），Catmull-Rom 平滑；以兩城名雜湊為種子，固定不變 */
-const ROAD_CACHE=new Map();
-function roadGeo(p,q){const k=p.n+"-"+q.n+"@"+p.x+","+p.y+","+q.x+","+q.y;let r=ROAD_CACHE.get(k);if(r)return r;const g=terrGrid();
- let a=2166136261;for(const ch of k){a^=ch.charCodeAt(0);a=Math.imul(a,16777619)}const rnd=()=>{a=Math.imul(a^a>>>15,2246822519);a=Math.imul(a^a>>>13,3266489917);a^=a>>>16;return(a>>>0)/4294967296};
- let P=smoothPl(resample(tgPath(p.x,p.y,q.x,q.y),9),4);const L=plLen(P),nb=Math.max(2,Math.min(6,Math.round(L/70))),seg=L/nb;
- const amps=[...Array(nb)].map((_,i)=>(i%2?-1:1)*(rnd()<.5?1:-1)**0*(.65+rnd()*.55)*Math.min(22,seg*.24)),sg=rnd()<.5?-1:1,sweep=sg*Math.min(30,L*.08);
- let acc=0;const fac=[],D=[];for(let i=0;i<P.length;i++){if(i)acc+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);const u=acc/L,bi=Math.min(nb-1,Math.floor(u*nb)),d=amps[bi]*Math.sin(Math.PI*(u*nb-bi))+sweep*Math.sin(Math.PI*u)*.6;
-  const a0=P[Math.max(0,i-1)],a1=P[Math.min(P.length-1,i+1)],tx=a1[0]-a0[0],ty=a1[1]-a0[1],tl=Math.hypot(tx,ty)||1,nx=-ty/tl,ny=tx/tl;D.push([nx,ny,d]);
-  const k0=tgAt(P[i][0],P[i][1]);let f=1;for(const ff of[1,.6,.3,0]){f=ff;const k1=tgAt(P[i][0]+nx*d*ff,P[i][1]+ny*d*ff);if((!g.riv[k1]||g.riv[k0])&&(!g.mt[k1]||g.mt[k0])&&g.land[k1])break}fac.push(f)}
- for(let r2=0;r2<3;r2++)for(let i=1;i<fac.length-1;i++)fac[i]=Math.min(fac[i],(fac[i-1]+fac[i]*2+fac[i+1])/4+.0001);
- P=P.map((pt,i)=>i==0||i==P.length-1?pt:[pt[0]+D[i][0]*D[i][2]*fac[i],pt[1]+D[i][1]*D[i][2]*fac[i]]);P=smoothPl(P,2);P[0]=[p.x,p.y];P[P.length-1]=[q.x,q.y];
- const f1=v=>v.toFixed(1);let d=`M${f1(P[0][0])} ${f1(P[0][1])}`;for(let i=0;i<P.length-1;i++){const p0=P[Math.max(0,i-1)],p1=P[i],p2=P[i+1],p3=P[Math.min(P.length-1,i+2)];d+=`C${f1(p1[0]+(p2[0]-p0[0])/6)} ${f1(p1[1]+(p2[1]-p0[1])/6)} ${f1(p2[0]-(p3[0]-p1[0])/6)} ${f1(p2[1]-(p3[1]-p1[1])/6)} ${f1(p2[0])} ${f1(p2[1])}`}
- /* 橋：路徑落在河道上的每段取中點，方向沿路 */
- const br=[];const F=resample(P,2);let run=[];const flush=()=>{if(run.length){const m=run[run.length>>1],a0=F[Math.max(0,m-3)],a1=F[Math.min(F.length-1,m+3)];const near=Math.hypot(F[m][0]-p.x,F[m][1]-p.y)<22||Math.hypot(F[m][0]-q.x,F[m][1]-q.y)<22;if(!near&&run.length<=20&&!br.some(b=>Math.hypot(b[0]-F[m][0],b[1]-F[m][1])<40))br.push([F[m][0],F[m][1],Math.atan2(a1[1]-a0[1],a1[0]-a0[0])*180/Math.PI,run.length*2]);run=[]}};
- F.forEach((pt,i)=>{if(g.rivT[tgAt(pt[0],pt[1])])run.push(i);else flush()});flush();
- r={d,br,P};ROAD_CACHE.set(k,r);return r}
+/* 道路（平穩版）：地形最省路徑（繞山・沿河・過河一次）→ Douglas-Peucker 簡化 → Chaikin 平滑；長路至多1～2個和緩大彎、短路幾乎不彎；
+   最後全域檢查道路互不交叉（共用城市處除外），交叉則依序改用：不加彎→反向彎→直線→左右弧線，取交叉最少者。結果固定 */
+const ROAD_CACHE=new Map();let ROAD_ALL=null,ROAD_SIG="",ROAD_STATS=null;
+function rdp(P,eps){if(P.length<3)return P;const a=P[0],b=P[P.length-1],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;let mi=-1,md=0;for(let i=1;i<P.length-1;i++){const d=Math.abs((P[i][0]-a[0])*dy-(P[i][1]-a[1])*dx)/L;if(d>md){md=d;mi=i}}if(md<=eps)return[a,b];return rdp(P.slice(0,mi+1),eps).slice(0,-1).concat(rdp(P.slice(mi),eps))}
+function chaikinO(P,it){for(let r=0;r<it;r++){const o=[P[0]];for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1];o.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75])}o.push(P[P.length-1]);P=o}return P}
+function bendPl(P,amps){const L=plLen(P);if(!amps.length||L<1)return P;const n=amps.length;let acc=0;return P.map((pt,i)=>{if(i)acc+=Math.hypot(pt[0]-P[i-1][0],pt[1]-P[i-1][1]);if(i==0||i==P.length-1)return pt;const u=acc/L,bi=Math.min(n-1,Math.floor(u*n)),d=amps[bi]*Math.sin(Math.PI*(u*n-bi));const a0=P[i-1],a1=P[i+1],tx=a1[0]-a0[0],ty=a1[1]-a0[1],tl=Math.hypot(tx,ty)||1;return[pt[0]-ty/tl*d,pt[1]+tx/tl*d]})}
+function roadVariants(p,q){let a=2166136261;for(const ch of p.n+"-"+q.n){a^=ch.charCodeAt(0);a=Math.imul(a,16777619)}const rnd=()=>{a=Math.imul(a^a>>>15,2246822519);a=Math.imul(a^a>>>13,3266489917);a^=a>>>16;return(a>>>0)/4294967296};
+ const S=Math.hypot(q.x-p.x,q.y-p.y);let T=tgPath(p.x,p.y,q.x,q.y);T=chaikinO(rdp(T,Math.max(8,S*.05)),4);T[0]=[p.x,p.y];T[T.length-1]=[q.x,q.y];
+ const L=plLen(T),sg=rnd()<.5?-1:1,nb=L>380?2:L>200?1:0,amp=Math.min(11,L*.028);const amps=n=>[...Array(n)].map((_,i)=>(i%2?-1:1)*sg*amp*(.75+rnd()*.25));
+ const line=(off)=>{const P=[];for(let i=0;i<=24;i++){const u=i/24;P.push([p.x+(q.x-p.x)*u,p.y+(q.y-p.y)*u])}return off?bendPl(P,[off]):P};
+ const V=[[bendPl(resample(T,8),amps(nb)),0],[resample(T,8),1],[bendPl(resample(T,8),amps(nb).map(v=>-v)),2],[line(0),5]];
+ [12,-12,24,-24,40,-40].forEach((o,i)=>V.push([line(o*Math.min(1,S/150)),6+i]));return V}
+function segX(a,b,c,d){const d1=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),d2=(b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0]),d3=(d[0]-c[0])*(a[1]-c[1])-(d[1]-c[1])*(a[0]-c[0]),d4=(d[0]-c[0])*(b[1]-c[1])-(d[1]-c[1])*(b[0]-c[0]);return d1*d2<0&&d3*d4<0}
+function bbox(P){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;P.forEach(([x,y])=>{if(x<x0)x0=x;if(y<y0)y0=y;if(x>x1)x1=x;if(y>y1)y1=y});return[x0,y0,x1,y1]}
+/* 兩路交叉數（共用城市附近26px內不計） */
+function plCross(A,B,shared){const ba=A.bb||(A.bb=bbox(A.P)),bb=B.bb||(B.bb=bbox(B.P));if(ba[2]<bb[0]||bb[2]<ba[0]||ba[3]<bb[1]||bb[3]<ba[1])return 0;let n=0;
+ for(let i=0;i<A.P.length-1;i++){const a=A.P[i],b=A.P[i+1];if(shared&&Math.hypot(a[0]-shared[0],a[1]-shared[1])<22)continue;for(let j=0;j<B.P.length-1;j++){const c=B.P[j],d=B.P[j+1];if(shared&&Math.hypot(c[0]-shared[0],c[1]-shared[1])<22)continue;if(segX(a,b,c,d)){n++;j+=2}}}return n}
+function roadsAll(){const sig=G.cities.map(c=>c.x+","+c.y).join("|");if(ROAD_ALL&&ROAD_SIG==sig)return ROAD_ALL;ROAD_SIG=sig;terrGrid();
+ const R=ROADS.map(([an,bn])=>{const p=G.cities.find(c=>c.n==an),q=G.cities.find(c=>c.n==bn);return{p,q,V:roadVariants(p,q).map(([P,pen])=>({P:resample(P,5),pen})),k:0}});
+ const sh=(r,s)=>r.p===s.p||r.p===s.q?[r.p.x,r.p.y]:r.q===s.p||r.q===s.q?[r.q.x,r.q.y]:null;
+ const crossOf=(i,v)=>{let n=0;R.forEach((s,j)=>{if(j!=i)n+=plCross(R[i].V[v],s.V[s.k],sh(R[i],s))});return n};
+ const total=()=>{let n=0;for(let i=0;i<R.length;i++)for(let j=i+1;j<R.length;j++)n+=plCross(R[i].V[R[i].k],R[j].V[R[j].k],sh(R[i],R[j]));return n};
+ const before=total();
+ for(let pass=0;pass<4;pass++){let changed=false;R.forEach((r,i)=>{if(!crossOf(i,r.k))return;let best=r.k,bs=1e9;r.V.forEach((v,vi)=>{const sc=crossOf(i,vi)*1000+v.pen;if(sc<bs){bs=sc;best=vi}});if(best!=r.k){r.k=best;changed=true}});if(!changed)break}
+ /* 已無交叉者再嘗試回到較佳（彎曲）版本 */
+ R.forEach((r,i)=>{for(let vi=0;vi<r.k;vi++)if(!crossOf(i,vi)){r.k=vi;break}});
+ ROAD_STATS={before,after:total(),variants:R.map(r=>r.k)};
+ const g=terrGrid();ROAD_ALL=new Map();
+ R.forEach(r=>{const P=r.V[r.k].P,f1=v=>v.toFixed(1);let d=`M${f1(P[0][0])} ${f1(P[0][1])}`;for(let i=0;i<P.length-1;i++){const p0=P[Math.max(0,i-1)],p1=P[i],p2=P[i+1],p3=P[Math.min(P.length-1,i+2)];d+=`C${f1(p1[0]+(p2[0]-p0[0])/6)} ${f1(p1[1]+(p2[1]-p0[1])/6)} ${f1(p2[0]-(p3[0]-p1[0])/6)} ${f1(p2[1]-(p3[1]-p1[1])/6)} ${f1(p2[0])} ${f1(p2[1])}`}
+  const br=[];const F=resample(P,2);let run=[];const flush=()=>{if(run.length){const m=run[run.length>>1],a0=F[Math.max(0,m-3)],a1=F[Math.min(F.length-1,m+3)];const near=Math.hypot(F[m][0]-r.p.x,F[m][1]-r.p.y)<22||Math.hypot(F[m][0]-r.q.x,F[m][1]-r.q.y)<22;if(!near&&run.length<=20&&!br.some(b=>Math.hypot(b[0]-F[m][0],b[1]-F[m][1])<40))br.push([F[m][0],F[m][1],Math.atan2(a1[1]-a0[1],a1[0]-a0[0])*180/Math.PI,run.length*2]);run=[]}};
+  F.forEach((pt,i)=>{if(g.rivT[tgAt(pt[0],pt[1])])run.push(i);else flush()});flush();ROAD_ALL.set(r.p.n+"-"+r.q.n,{d,br,P})});return ROAD_ALL}
+function roadGeo(p,q){const A=roadsAll();return A.get(p.n+"-"+q.n)||A.get(q.n+"-"+p.n)}
 function roadD(p,q){return roadGeo(p,q).d}
 /* ---- 山脈：蜿蜒山脊、疏密不一的主峰與山麓丘陵、西北受光東南背光、谷線、依高度著色（綠→褐→灰），僅最高峰積雪；預先繪入透明圖層 ---- */
 let mtCv=null;
