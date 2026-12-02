@@ -22,7 +22,7 @@ button.pri{background:linear-gradient(#b0302a,#701a14);border-color:#e0b060}
 #date{font-weight:bold;color:#ffd77a;flex:1;min-width:120px}
 #main{flex:1;display:flex;position:relative;min-height:0}
 #mapwrap{flex:1;position:relative;overflow:hidden;touch-action:none;background:radial-gradient(#3b5a3a,#203520)}
-#map{position:absolute;inset:0;width:100%;height:100%;display:block}#map image{image-rendering:auto}.city{cursor:pointer}.city text{paint-order:stroke;stroke:#140c06;stroke-width:4px;fill:#f6ead0;font-size:17px;font-weight:700;pointer-events:none}.city .badge{font-size:14px;fill:#ffd77a}.city .badge .tk{fill:#e8e0cc;font-size:12px;font-weight:400}.city.sel circle.core{stroke:#fff;stroke-width:3}@media (max-width:640px),(max-height:500px){.city text{font-size:15px}.city .badge{font-size:13px}}#mLabels{--lz:1}.mlab{fill:#b9d4e6;font-size:calc(15px*var(--lz));opacity:.8;font-style:italic;pointer-events:none;paint-order:stroke;stroke:#0b1b29;stroke-width:2.5px;stroke-opacity:.45}.mlab.t2{font-size:calc(22px*var(--lz));fill:#9cc0dc}.mlab.t3{font-size:calc(20px*var(--lz));fill:#d8c8a8;font-style:normal;font-weight:700;opacity:.45}.mtlab{fill:#f1e3bf;font-size:calc(14px*var(--lz));opacity:.78;letter-spacing:.3em;pointer-events:none;paint-order:stroke;stroke:#2a1c0e;stroke-width:3px;stroke-opacity:.6}.mtlab.big{font-size:calc(17px*var(--lz));opacity:.88}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block}#map image{image-rendering:auto}.city{cursor:pointer}.city text{paint-order:stroke;stroke:#140c06;stroke-width:4px;fill:#f6ead0;font-size:17px;font-weight:700;pointer-events:none}.city.sel circle.core{stroke:#fff;stroke-width:3}@media (max-width:640px),(max-height:500px){.city text{font-size:15px}}#mLabels{--lz:1}.mlab{fill:#b9d4e6;font-size:calc(15px*var(--lz));opacity:.8;font-style:italic;pointer-events:none;paint-order:stroke;stroke:#0b1b29;stroke-width:2.5px;stroke-opacity:.45}.mlab.t2{font-size:calc(22px*var(--lz));fill:#9cc0dc}.mlab.t3{font-size:calc(20px*var(--lz));fill:#d8c8a8;font-style:normal;font-weight:700;opacity:.45}.mtlab{fill:#f1e3bf;font-size:calc(14px*var(--lz));opacity:.78;letter-spacing:.3em;pointer-events:none;paint-order:stroke;stroke:#2a1c0e;stroke-width:3px;stroke-opacity:.6}.mtlab.big{font-size:calc(17px*var(--lz));opacity:.88}
 #panel{background:#24170c;border-top:2px solid #8a6a3a;overflow-y:auto;-webkit-overflow-scrolling:touch;min-width:0;min-height:0}
 #split{flex:0 0 8px;background:#8a6a3a;cursor:col-resize;touch-action:none;z-index:6;position:relative;user-select:none;-webkit-user-select:none}
 #split:hover,#split.drag{background:#d4a017}
@@ -477,8 +477,7 @@ function buildMap(){const svg=$("#map");svg.innerHTML="";
     const ring=mSv("circle",{r:12,fill:"none",stroke:"#ffd77a","stroke-width":2.5,opacity:0},g);
     const core=mSv("circle",{r:7,class:"core",stroke:"#140c06","stroke-width":2},g);
     const t=mSv("text",{y:-14,"text-anchor":"middle"},g);t.textContent=c.n;
-    const bd=mSv("text",{y:26,"text-anchor":"middle",class:"badge"},g);
-    return{g,ring,core,t,bd}});
+    return{g,ring,core,t}});
   MAP.built=true;MAP.lz=0;
   /* 地形陰影：首次繪製後計算一次（約 0.2 秒），之後快取 */
   requestAnimationFrame(()=>setTimeout(()=>{try{MAP.reliefImg.setAttribute("href",reliefURL())}catch(e){console.warn("relief",e)}},30))}
@@ -494,8 +493,6 @@ function drawMap(){if(!G)return;if(!MAP.built||MAP.cityEls.length!==G.cities.len
     const isCap=c.f>=0&&G.factions[c.f]&&G.factions[c.f].alive&&(()=>{const L=O(G.factions[c.f].lord);return L&&!L.dead&&L.c===c.id&&L.f===c.f})();
     e.t.textContent=(isCap?"★":"")+c.n;
     e.ring.setAttribute("opacity",c.id===selCity?1:0);
-    const k=(c.troops/1000).toFixed(1)+"k";
-    if(c.f===0){const os=offsIn(c.id,0);e.bd.innerHTML=`${os.filter(o=>!o.done).length}/${os.length}<tspan class="tk"> ${k}</tspan>`}else e.bd.innerHTML=`<tspan class="tk">${k}</tspan>`;
     e.g.classList.toggle("sel",c.id===selCity)});
   G.cities.forEach((c,i)=>{const e=MAP.regEls[i];if(!e)return;e.setAttribute("fill",c.f>=0?fcol(c.f):"#000");e.setAttribute("fill-opacity",c.f>=0?(c.f===0?.5:.36):.1)});
   const sig=G.cities.map(c=>c.f).join(",");if(MAP.fbSig!==sig){MAP.fbSig=sig;MAP.fbG.innerHTML="";const own=i=>G.cities[i]?G.cities[i].f:-1;
