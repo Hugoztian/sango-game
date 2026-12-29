@@ -107,7 +107,7 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:5px 4px;b
 #mapwrap{background:#0f1c26}.sbar button{min-height:36px;padding:2px 8px;font-size:13px}.st th .arw{font-size:10px;opacity:.6;margin-left:2px}.ttl{color:#ffd77a;font-weight:bold;white-space:nowrap}.pbar{display:inline-block;vertical-align:middle;width:56px;height:8px;background:#1a1008;border-radius:4px;overflow:hidden;border:1px solid #5a4030;box-sizing:border-box}.pbar>i{display:block;height:100%;background:linear-gradient(90deg,#8a6020,#ffd77a);border-radius:3px;max-width:100%}.pbar.wide{width:72px}.pbar.sm{width:44px;height:6px}.statbar{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px}.statbar .pbar{width:100%;max-width:72px}.statbar small{font-variant-numeric:tabular-nums}.djb{display:inline-block;margin-left:4px;padding:0 4px;border-radius:3px;background:#d4a017;color:#222;font-size:.8em;font-weight:bold}.djrow{outline:2px solid #ffd77a;background:#4a3510!important}
 </style></head><body>
 <div id="app">
- <div id="top"><span id="date"></span><button id="bBgm" title="音樂">🎵</button><button id="bOff">武將</button><button id="bFac">勢力</button><button id="bCity">城市</button><button id="bMenu">選單</button><button id="bEnd" class="pri">結束回合</button></div>
+ <div id="top"><span id="date"></span><button id="bBgm" title="音樂">🎵</button><button id="bOff">武將</button><button id="bFac">勢力</button><button id="bCity">城市</button><button id="bMenu">選單</button><button id="bVictory" style="display:none;background:#8a5a10;color:#fff;border-color:#ffd77a">結束遊戲</button><button id="bEnd" class="pri">結束回合</button></div>
  <div id="main"><div id="mapwrap"><svg id="map"></svg></div><div id="split" role="separator" aria-orientation="vertical" aria-label="調整地圖與面板大小"></div><div id="panel"></div></div>
 </div>
 <div id="battle"><div id="bhead"></div><div id="blog"></div><div id="blegend"></div><div id="bfield"><div id="grid"></div></div><div id="bzoom"><button id="bzIn">＋</button><button id="bzOut">－</button></div><div id="binfo"></div><div id="bact"></div></div>
@@ -535,7 +535,7 @@ function saveSplit(v){v=applySplit(v,true);try{localStorage.setItem(splitKey(),S
 })();
 function zoomAt(mx,my,k){const ns=cl(view.s*k,.15,4);k=ns/view.s;view.x=mx-(mx-view.x)*k;view.y=my-(my-view.y)*k;view.s=ns;applyView()}
 // ---------- UI ----------
-function render(){if(G){syncPosts();schClean();schBusy()}if(G&&G.factions.some(F=>F.alive&&F.tier==null))initTitles();$("#date").innerHTML=`${dateStr()}　<span style="color:#9f9">${fname(0)}軍</span> <span class="ttl">${titleName(0)}</span> ${facCities(0).length}城`;$("#bOff").textContent=`人事${promoList().length?`(${promoList().length})`:""}`;drawMap();renderPanel()}
+function render(){if(G){syncPosts();schClean();schBusy()}if(G&&G.factions.some(F=>F.alive&&F.tier==null))initTitles();$("#date").innerHTML=`${dateStr()}　<span style="color:#9f9">${fname(0)}軍</span> <span class="ttl">${titleName(0)}</span> ${facCities(0).length}城`;$("#bOff").textContent=`人事${promoList().length?`(${promoList().length})`:""}`;{const bv=$("#bVictory");if(bv)bv.style.display=G&&G.unifiedAck?"":"none"}drawMap();renderPanel()}
 function selectCity(i){selCity=i;drawMap();renderPanel()}
 function renderPanel(){const p=$("#panel");if(selCity==null){const cs=facCities(0);const idleTot=c=>{const os=offsIn(c.id,0);return[os.filter(o=>!o.done).length,os.length]};p.innerHTML=`<h2>主公 ${fname(0)}<small style="font-size:13px;margin-left:6px;color:#ddd">${titleName(0)}・名聲${frep(0)}・名望×${fame(0)}</small></h2><div style="padding:0 10px 10px;font-size:14px">點選地圖上的城市以下達命令。雙指縮放、拖曳移動地圖。<br><button id="pAutoAll" class="${G.autoAll?"pri":""}" style="margin:6px 0">全部自治 ${G.autoAll?"ON":"OFF"}</button><br>我方城市：${cs.map(c=>{const[i,t]=idleTot(c);return`<button data-sel="${c.id}" style="margin:3px">${c.n}${c.auto?" ⚙":""} <span style="color:${i?"#ffd77a":"#8f8"}">${i}/${t}</span></button>`}).join("")}<h4 style="color:#ffd77a">戰報</h4>${G.log.slice(0,12).map(l=>`<div style="font-size:12px;${/ffa64d/.test(l)?"":"opacity:.85"}">${l}</div>`).join("")}</div>`;p.querySelectorAll("[data-sel]").forEach(b=>b.onclick=()=>{selectCity(+b.dataset.sel);fitMap(C(+b.dataset.sel))});$("#pAutoAll").onclick=()=>setAutoAll(!G.autoAll);return}
  const c=C(selCity),mine=c.f==0;const os=offsIn(c.id);const free=G.offs.filter(o=>!o.dead&&o.c==c.id&&o.st=="free");
@@ -713,7 +713,7 @@ async function schPickT(c,sk,S){const mx=Math.max(0,...S.students.map(id=>schB(O
 const PCELL="background:#33210f;border-radius:6px;padding:6px 8px",PB=(txt,v,cls,dis)=>`<button type="button" data-a="${v}"${cls?` class="${cls}"`:""}${dis?" disabled":""}>${txt}</button>`;
 const dvPrev=(o,c,t)=>t=="train"?trainGain(o.w):devPrev(o,c,t),dvDo=(o,c,t)=>t=="train"?doTrain(o,c):doDev(o,c,t),dvCost=(o,t)=>t=="train"?trainCost(o).g:BUDGET[rk(o)];
 function canDvJob(o,c,t){if(t=="train"){const tc=trainCost(o);if(c.gold<tc.g||c.food<tc.f)return`金糧不足（需金${tc.g}・糧${tc.f}）`}else{const cost=BUDGET[rk(o)];if(c.gold<cost)return`金不足（需${cost}）`}return null}
-function fallAuto(o,c,rep,tag){if(!c.auto||o.done||schIn(o))return;const line=autoTryOne(o,c);if(line){rep.push(`⚙ ${c.n}${tag}改行自治：`+line);return}rep.push(`⚙ ${c.n}${tag}：自治也無可用指令`)}
+function fallAuto(o,c,rep,tag){if(!c.auto||o.done||schIn(o))return;const line=autoTryOne(o,c,{allowSearch:false});if(line){rep.push(`⚙ ${c.n}${tag}改行自治：`+line);return}rep.push(`⚙ ${c.n}${tag}：${o.n} 留待調用（${autoIdleReason(c)}，未鎖定）`)}
 function doAwardCity(c){const need=offsIn(c.id,0).filter(x=>!isLord(x)&&x.loy<100).sort((a,b)=>a.loy-b.loy);const got=[];for(const t of need){if(c.gold<50)break;c.gold-=50;const old=t.loy;t.loy=100;got.push(`${t.n} ${old}→100`)}return got}
 function awardJobsTick(rep){facCities(0).forEach(c=>{if(!c.awardJob)return;const got=doAwardCity(c);if(got.length)rep.push(`🎁 ${c.n}褒賞常駐｜${got.join("・")}｜金−${got.length*50}`);else if(offsIn(c.id,0).some(x=>!isLord(x)&&x.loy<100))rep.push(`🎁 ${c.n}褒賞常駐：金不足（需50），本旬跳過`);else{/* 皆滿，常駐保留 */} })}
 async function awardCmd(c){const PCELL="background:#33210f;border-radius:4px;padding:2px 6px",PB=(txt,v,cls,dis)=>`<button type="button" data-a="${v}"${cls?` class="${cls}"`:""}${dis?" disabled":""}>${txt}</button>`;
@@ -734,7 +734,7 @@ async function awardCmd(c){const PCELL="background:#33210f;border-radius:4px;pad
   if(v=="pick"){const os=await pick("褒賞（每人金50，忠誠補至100）",cand.map(offItem),cand.length);if(!os||!os.length)continue;const need=os.length*50;if(c.gold<need){toast(`金不足（需${need}）`);continue}c.gold-=need;const lines=os.map(o=>{const old=o.loy;o.loy=100;return`${o.n} 忠誠 ${old}→100`});await summary("褒賞結果",[`花費 金${need}`,...lines]);render();continue}
  }}
 function devJobsTick(rep){facCities(0).forEach(c=>{if(!c.devJobs||!c.devJobs.length)return;const keep=[];c.devJobs.forEach(j=>{const o=G.offs.find(x=>x.id===j.oId),t=j.kind,nm=TNM[t]||"安撫";if(!o||o.dead||o.st!="serve"||o.f!=0||o.c!=c.id){rep.push(`🛠 ${c.n}${nm}常駐：${o?o.n:"?"} 已不在城，解除`);return}if(o.done||schIn(o)){rep.push(`🛠 ${c.n}${nm}常駐：${o.n} 另有任務，本旬跳過`);keep.push(j);return}const cap=t=="loy"?100:devCap(c,t);if((c[t]|0)>=cap){rep.push(`🛠 ${c.n}${nm}已達上限，${o.n} 常駐解除`);fallAuto(o,c,rep,nm+"常駐解除");return}if(t!="loy"&&t!="train"){const st=t=="def"?o.w:isInd(t)?o.z:o.p,need=devNeedSk(c[t]|0);if(need&&st<need){rep.push(`<span style="color:#f88">🛠 ${c.n}${nm}${c[t]}需能力≥${need}，${o.n}（${st}）不合格，常駐解除</span>`);fallAuto(o,c,rep,nm+"常駐解除");return}}const why=canDvJob(o,c,t);if(why){rep.push(`🛠 ${c.n}${nm}常駐：${o.n} ${why}，本旬改行自治`);keep.push(j);fallAuto(o,c,rep,nm+"常駐");return}const msg=dvDo(o,c,t);rep.push("🛠 "+msg);if(o.done)keep.push(j);else{rep.push(`🛠 ${c.n}${nm}常駐：${o.n} 未執行，本旬改行自治`);keep.push(j);fallAuto(o,c,rep,nm+"常駐")}});c.devJobs=keep})}
-const DEVMAX=5,devCnt=(c,t,sel,add)=>{const ids=new Set(sel);if(add!=null)ids.add(add);(c.devJobs||[]).forEach(j=>{if(j.kind===t)ids.add(j.oId)});return ids.size};
+/* 內政不再設每項5人上限 */
 const devJobOf=o=>{if(!G)return null;for(const c of facCities(0)){const j=(c.devJobs||[]).find(j=>j.oId===o.id);if(j)return j}return null},DJB=o=>{const j=devJobOf(o);return j?`<span class="djb">內政・${TNM[j.kind]||"安撫"}</span>`:""};
 const devJobOn=o=>facCities(0).some(c=>(c.devJobs||[]).some(j=>j.oId===o.id));
 async function devCmd(c){const dFull=v=>v=="loy"?(c.loy|0)>=100:(c[v]|0)>=devCap(c,v);let t=["agri","com","ind","def","loy","train"].find(v=>!dFull(v))||"agri";const sel=new Set();const PCELL="background:#33210f;border-radius:4px;padding:2px 6px",SKL={w:"武",z:"智",p:"政",m:"魅"};
@@ -752,7 +752,7 @@ async function devCmd(c){const dFull=v=>v=="loy"?(c.loy|0)>=100:(c[v]|0)>=devCap
   box.innerHTML=h;box.querySelectorAll("button[data-a]").forEach(b=>b.onclick=()=>modal.close(b.dataset.a));
   const v=await modal(`開發・${c.n}`,box,[{t:"關閉",v:null}]);if(!v)break;
   if(v.startsWith("t:")){t=v.slice(2);sel.clear();continue}
-  if(v.startsWith("o:")){const id=offs.find(o=>String(o.id)===v.slice(2)).id;if(sel.has(id))sel.delete(id);else if(devCnt(c,t,sel,id)>DEVMAX)toast(`每項最多${DEVMAX}人（含常駐）`);else sel.add(id);continue}
+  if(v.startsWith("o:")){const id=offs.find(o=>String(o.id)===v.slice(2)).id;if(sel.has(id))sel.delete(id);else sel.add(id);continue}
   if(v=="plan"){sel.clear();const T=["agri","com","ind","def","loy","train"],J=c.devJobs||[],used=new Set(J.map(j=>j.oId)),rem={},cnt={};
    T.forEach(k=>{const cp=k=="loy"?100:devCap(c,k);cnt[k]=J.filter(j=>j.kind===k).length;rem[k]=cp-(c[k]|0)-J.filter(j=>j.kind===k).reduce((z,j)=>{const o=G.offs.find(x=>x.id===j.oId);return z+(o&&!o.dead&&o.c==c.id&&!o.done&&!schIn(o)?dvPrev(o,c,k):0)},0)});
    const pool=offsIn(c.id,0).filter(o=>!o.done&&!schIn(o)&&!used.has(o.id));let gold=c.gold,food=c.food;const plan=[];
@@ -760,20 +760,20 @@ async function devCmd(c){const dFull=v=>v=="loy"?(c.loy|0)>=100:(c[v]|0)>=devCap
    const sim={agri:c.agri|0,com:c.com|0,def:c.def|0,loy:c.loy|0,ind:c.ind|0,train:c.train|0};
    const pBase=()=>(cExp(sim.agri)+cExp(sim.com)+cExp(sim.def))/3,pMul=()=>.5+sim.loy/200;
    const planSc=(k,g)=>{if(k=="loy")return pBase()*(g/200);if(k=="agri"||k=="com"||k=="def"){const cur=sim[k]|0;return (cExp(cur+g)-cExp(cur))/3*pMul()}if(k=="ind"||k=="train")return pBase()*pMul()*(g/Math.max(1,rem[k]))*.15;return g};
-   for(;;){let best=null;pool.forEach(o=>{if(used.has(o.id))return;T.forEach(k=>{if(rem[k]<=0||cnt[k]>=DEVMAX)return;const sk=k=="def"||k=="train"?"w":k=="loy"?"m":isInd(k)?"z":"p",nd=k=="loy"||k=="train"?0:devNeedSk(sim[k]|0);if(nd&&o[sk]<nd)return;const g=Math.min(dvPrev(o,c,k),rem[k]),co=dvCost(o,k);if(g<=0||co>gold)return;if(k=="train"&&trainCost(o).f>food)return;const sc=planSc(k,g);if(!best||sc>best.sc||(sc==best.sc&&co<best.co))best={o,k,g,co,sc}})});if(!best)break;used.add(best.o.id);rem[best.k]-=best.g;cnt[best.k]++;gold-=best.co;if(best.k=="train")food-=trainCost(best.o).f;if(best.k in sim)sim[best.k]+=best.g;plan.push(best)}
+   for(;;){let best=null;pool.forEach(o=>{if(used.has(o.id))return;T.forEach(k=>{if(rem[k]<=0)return;const sk=k=="def"||k=="train"?"w":k=="loy"?"m":isInd(k)?"z":"p",nd=k=="loy"||k=="train"?0:devNeedSk(sim[k]|0);if(nd&&o[sk]<nd)return;const g=Math.min(dvPrev(o,c,k),rem[k]),co=dvCost(o,k);if(g<=0||co>gold)return;if(k=="train"&&trainCost(o).f>food)return;const sc=planSc(k,g);if(!best||sc>best.sc||(sc==best.sc&&co<best.co))best={o,k,g,co,sc}})});if(!best)break;used.add(best.o.id);rem[best.k]-=best.g;cnt[best.k]++;gold-=best.co;if(best.k=="train")food-=trainCost(best.o).f;if(best.k in sim)sim[best.k]+=best.g;plan.push(best)}
    if(!plan.length){toast("沒有可安排的武將，或各項常駐已足以到頂");continue}
    const PN={agri:"農業",com:"商業",ind:"工業",def:"城防",loy:"安撫",train:"訓練"};
    const pv=document.createElement("div");pv.style.cssText="font-size:12px;line-height:1.4";pv.innerHTML=T.map(k=>{const ps=plan.filter(x=>x.k==k);return ps.length?`<div><b>${PN[k]}</b>：${ps.map(x=>`${x.o.n}(+${x.g})`).join("、")}</div>`:""}).join("")+`<div>共${plan.length}人　花費金${plan.reduce((z,x)=>z+x.co,0)}　預計總開發+${plan.reduce((z,x)=>z+x.g,0)}</div>`;
    const a=await modal("統籌安排・"+c.n,pv,[{t:"執行並常駐",v:"job"},{t:"只執行本旬",v:"run"},{t:"取消",v:null}]);if(!a)continue;
    if(a=="job"){c.devJobs=J;plan.forEach(x=>c.devJobs.push({oId:x.o.id,kind:x.k}))}
-   await summary("統籌結果",plan.map(x=>dvDo(x.o,c,x.k)));plan.forEach(x=>x.o.done=true);render();continue}
-  if(v=="auto"){sel.clear();const js=new Set((c.devJobs||[]).filter(j=>j.kind===t).map(j=>j.oId));let acc=0;const rem=cap-cur-(c.devJobs||[]).filter(j=>j.kind===t).reduce((z,j)=>{const o=G.offs.find(x=>x.id===j.oId);return z+(o&&!o.dead&&o.c==c.id&&!o.done&&!schIn(o)?dvPrev(o,c,t):0)},0);offs.filter(o=>!(need&&o[sk]<need)&&!js.has(o.id)&&!schIn(o)).sort((x,y)=>dvPrev(y,c,t)-dvPrev(x,c,t)).forEach(o=>{if(acc>=rem)return;const g=dvPrev(o,c,t);if(g<=0)return;if(devCnt(c,t,sel,o.id)<=DEVMAX){sel.add(o.id);acc+=g}});if(!sel.size)toast(rem<=0?"常駐已足以到頂，不必再加人":"沒有合格可選的武將");continue}
-  if(v=="all"){let f=0;offs.forEach(o=>{if(!(need&&o[sk]<need)&&!sel.has(o.id)){if(devCnt(c,t,sel,o.id)>DEVMAX)f=1;else sel.add(o.id)}});if(f)toast(`每項最多${DEVMAX}人（含常駐）`);continue}
+   await summary("統籌結果",plan.map(x=>dvDo(x.o,c,x.k)));render();continue}
+  if(v=="auto"){sel.clear();const js=new Set((c.devJobs||[]).filter(j=>j.kind===t).map(j=>j.oId));let acc=0;const rem=cap-cur-(c.devJobs||[]).filter(j=>j.kind===t).reduce((z,j)=>{const o=G.offs.find(x=>x.id===j.oId);return z+(o&&!o.dead&&o.c==c.id&&!o.done&&!schIn(o)?dvPrev(o,c,t):0)},0);offs.filter(o=>!(need&&o[sk]<need)&&!js.has(o.id)&&!schIn(o)).sort((x,y)=>dvPrev(y,c,t)-dvPrev(x,c,t)).forEach(o=>{if(acc>=rem)return;const g=dvPrev(o,c,t);if(g<=0)return;{sel.add(o.id);acc+=g}});if(!sel.size)toast(rem<=0?"常駐已足以到頂，不必再加人":"沒有合格可選的武將");continue}
+  if(v=="all"){offs.forEach(o=>{if(!(need&&o[sk]<need)&&!sel.has(o.id))sel.add(o.id)});continue}
   if(v=="clr"){sel.clear();continue}
   if(v.startsWith("rm:")){c.devJobs.splice(+v.slice(3),1);continue}
   if(v=="dis1"){c.devJobs=(c.devJobs||[]).filter(j=>j.kind!==t);toast("本項常駐已解散");continue}
   if(v=="disall"){c.devJobs=[];toast("本城內政常駐已全部解散");continue}
-  if(v=="job"){const os=offs.filter(o=>sel.has(o.id));if(devCnt(c,t,sel)>DEVMAX){toast(`每項最多${DEVMAX}人（含常駐）`);continue}sel.clear();c.devJobs=(c.devJobs||[]).filter(j=>!os.some(o=>o.id===j.oId));os.forEach(o=>c.devJobs.push({oId:o.id,kind:t}));await summary(nm+"結果",os.map(o=>dvDo(o,c,t)));os.forEach(o=>o.done=true);render();continue}
+  if(v=="job"){const os=offs.filter(o=>sel.has(o.id));sel.clear();c.devJobs=(c.devJobs||[]).filter(j=>!os.some(o=>o.id===j.oId));os.forEach(o=>c.devJobs.push({oId:o.id,kind:t}));await summary(nm+"結果",os.map(o=>dvDo(o,c,t)));render();continue}
   if(v=="run"){const os=offs.filter(o=>sel.has(o.id));sel.clear();await summary(nm+"結果",os.map(o=>dvDo(o,c,t)));render()}
  }render()}
 const TECHMAX=5;function techJobsTick(rep){facCities(0).forEach(c=>{if(!c.techJobs||!c.techJobs.length)return;const keep=[];c.techJobs.forEach(j=>{const o=G.offs.find(x=>x.id===j.oId),ty=j.ty,nm=TY[ty].n+"科研";if(!o||o.dead||o.st!="serve"||o.f!=0||o.c!=c.id){rep.push(`🔬 ${c.n}${nm}常駐：${o?o.n:"?"} 已不在城，解除`);return}if(o.done||schIn(o)){rep.push(`🔬 ${c.n}${nm}常駐：${o.n} 另有任務，本旬跳過`);keep.push(j);return}if(techLv(c.f,ty)>=TECH_MAX){rep.push(`🔬 ${nm}已滿級，${o.n} 常駐解除`);fallAuto(o,c,rep,nm+"常駐解除");return}if(!techPostOK(c,ty)){rep.push(`<span style="color:#f88">🔬 ${c.n}${nm}：${techPostLabel(c,ty)}不足，${o.n} 常駐解除</span>`);fallAuto(o,c,rep,nm+"常駐解除");return}const sk=techOffSk(ty),nd=techOffNeed(c,ty);if(o[sk]<nd){rep.push(`<span style="color:#f88">🔬 ${c.n}${nm}需${SKN[sk]}≥${nd}，${o.n}（${o[sk]}）不合格，常駐解除</span>`);fallAuto(o,c,rep,nm+"常駐解除");return}const k=techCost(techLv(c.f,ty),ty);if(c.gold<k.g||c.food<k.f){rep.push(`🔬 ${c.n}${nm}：金糧不足，${o.n} 本旬改行自治`);keep.push(j);fallAuto(o,c,rep,nm+"常駐");return}const msg=doTech(o,c,ty);rep.push("🔬 "+msg);if(o.done)keep.push(j);else{rep.push(`🔬 ${c.n}${nm}：${o.n} 未執行，本旬改行自治`);keep.push(j);fallAuto(o,c,rep,nm+"常駐")}});c.techJobs=keep})}
@@ -798,7 +798,7 @@ async function techCmd(c){let ty=["步","弓","騎"].find(t=>techLv(c.f,t)<TECH_
   if(v.startsWith("rm:")){c.techJobs.splice(+v.slice(3),1);continue}
   if(v=="dis1"){c.techJobs=JB.filter(j=>j.ty!==ty);toast("本項科研常駐已解散");continue}
   if(v=="disall"){c.techJobs=[];toast("本城科研常駐已全部解散");continue}
-  if(v=="job"||v=="run"){const os=offs.filter(o=>sel.has(o.id));if(v=="job"){if(techCnt(c,ty,sel)>TECHMAX){toast(`每項最多${TECHMAX}人（含常駐）`);continue}c.techJobs=JB.filter(j=>!os.some(o=>o.id===j.oId));os.forEach(o=>c.techJobs.push({oId:o.id,ty}))}sel.clear();await summary("科研結果",os.map(o=>doTech(o,c,ty)));if(v=="job")os.forEach(o=>o.done=true);render();continue}
+  if(v=="job"||v=="run"){const os=offs.filter(o=>sel.has(o.id));if(v=="job"){if(techCnt(c,ty,sel)>TECHMAX){toast(`每項最多${TECHMAX}人（含常駐）`);continue}c.techJobs=JB.filter(j=>!os.some(o=>o.id===j.oId));os.forEach(o=>c.techJobs.push({oId:o.id,ty}))}sel.clear();await summary("科研結果",os.map(o=>doTech(o,c,ty)));render();continue}
  }render()}
 async function armCmd(c,t0){let t=t0||"rec",amt=0;const sel=new Set();const TB=[["rec","🪖徵兵"],["arms","🗡️兵器"],["bows","🏹弓箭"],["horses","🐎馬"]];
  for(;;){const isR=t=="rec",sk=isR?"t":"z";
@@ -955,7 +955,8 @@ async function autoConfig(c){ensureAutoCmd(c);const box=document.createElement("
  const v=await modal(`${c.n} 自治設定`,box,btns);if(v==null)return null;if(v=="off"){c.auto=false;G.autoAll=false;return "off"}Object.assign(c.autoCmd,state);c.auto=true;return "ok"}
 async function toggleAuto(c){const r=await autoConfig(c);if(r==null)return;renderPanel();toast(r=="off"?`${c.n} 自治 OFF`:`${c.n} 自治 ON：${autoScopeTxt(c)}`)}
 const autoRep=(o,proj,eff,sk,st,xe)=>`<div>${o.n}｜${proj}｜${eff}｜${sk}${st}｜<span style="color:#8f8">經驗+${xe}</span></div>`;
-function autoTryOne(o,c){ensureAutoCmd(c);
+const autoIdleReason=c=>cmdMaxed(c,"開發")?"本城已滿":`條件不足・金${c.gold}`;
+function autoTryOne(o,c,opts){ensureAutoCmd(c);
  const canGold=n=>c.gold>=n;const craftK=["arms","bows","horses"].filter(k=>autoOn(c,k));
  if(autoOn(c,"plot")){ /* 神醫優先（智≥80）：傷員<3000一次全治，否則按比例。其次對鄰敵離間／煽動／掠奪 */
   if((c.wound||0)>0&&o.z>=80){const cost=medCost(o,2);if(canGold(cost)){c.gold-=cost;o.done=true;const w=c.wound|0,amt=medHealPrev(o,c,2),heal=applyWoundHeal(c,amt);const xe=gainExp(o,XP.plot,o.z);logMsg(`${o.n} 於${c.n}神醫 ${heal}`);return autoRep(o,"神醫",`傷員−${heal}→兵力+${heal}（餘${c.wound}${w<3000?"・一次全治":""}）`,"智力",o.z,xe)}}
@@ -971,13 +972,14 @@ function autoTryOne(o,c){ensureAutoCmd(c);
  if(autoOn(c,"dev")&&c.loy<100&&canGold(BUDGET[rk(o)])){const e0=o.exp|0,old=c.loy;doDev(o,c,"loy");const xe=(o.exp|0)-e0;if(o.done)return autoRep(o,"安撫",`民忠${old}→${c.loy}`,"魅力",o.m,xe)}
  if(autoOn(c,"dev")&&canGold(BUDGET[rk(o)])){const cands=[];if((c.ind|0)<devCap(c,"ind"))cands.push(["ind",o.z,"智力"]);if(c.agri<devCap(c,"agri"))cands.push(["agri",o.p,"政治"]);if(c.com<devCap(c,"com"))cands.push(["com",o.p,"政治"]);if(c.def<devCap(c,"def"))cands.push(["def",o.w,"武力"]);cands.sort((a,b)=>b[1]-a[1]);for(const [t,st,sk] of cands){const e0=o.exp|0,old=c[t]|0;doDev(o,c,t);const xe=(o.exp|0)-e0;if(o.done){const d=(c[t]|0)-old;return autoRep(o,`開發・${TNM[t]}`,`${old}→${c[t]}（${d>=0?"+":""}${d}）`,sk,st,xe)}break}}
  if(autoOn(c,"train")&&c.train<100){const tc=trainCost(o);if(canGold(tc.g)&&c.food>=tc.f){const e0=o.exp|0,old=c.train;doTrain(o,c);const xe=(o.exp|0)-e0;if(o.done)return autoRep(o,"訓練",`訓練度${old}→${c.train}`,"武力",o.w,xe)}}
- if(autoOn(c,"search")){const e0=o.exp|0;const raw=doSearch(o,c);const xe=(o.exp|0)-e0;const eff=raw.replace(/<[^>]+>/g,"").replace(new RegExp("^"+o.n.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")),"").replace(/（智力\d+）/,"").replace(/經驗\+\d+/g,"").trim();return autoRep(o,"搜索",eff||"完成","智力",o.z,xe)}
- o.done=true;return autoRep(o,"（無可用）",`範圍內條件不足（金${c.gold}）`,"—","—",0)}
+ if(autoOn(c,"search")&&(!opts||opts.allowSearch!==false)){const hasHid=G.offs.some(x=>x.st=="hidden"&&x.c==c.id&&!x.dead);if(hasHid||(G.items&&G.items.length)){if(opts)opts.didSearch=true;const e0=o.exp|0;const raw=doSearch(o,c);const xe=(o.exp|0)-e0;const eff=raw.replace(/<[^>]+>/g,"").replace(new RegExp("^"+o.n.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")),"").replace(/（智力\d+）/,"").replace(/經驗\+\d+/g,"").trim();return autoRep(o,"搜索",eff||"完成","智力",o.z,xe)}}
+ return null} /* 無可用工作時不鎖定 o.done，留待玩家調用 */
 function autoCity(c){const lines=[];ensureAutoCmd(c);
  if(autoOn(c,"award")){const need=offsIn(c.id,0).filter(x=>!isLord(x)&&x.loy<100).sort((a,b)=>a.loy-b.loy);const got=[];for(const t of need){if(c.gold<50)break;c.gold-=50;const old=t.loy;t.loy=100;got.push(`${t.n} ${old}→100`)}if(got.length)lines.push(`<div>褒賞｜${got.join("・")}｜金−${got.length*50}</div>`)}
  const os=offsIn(c.id,0).filter(o=>!o.done);if(!os.length)return lines;
  const order=[...os].sort((a,b)=>(b.z+b.p+b.t+b.w+b.m)-(a.z+a.p+a.t+a.w+a.m));
- for(const o of order){if(o.done)continue;const line=autoTryOne(o,c);if(line)lines.push(line)}
+ let searched=0;
+ for(const o of order){if(o.done)continue;const opt={allowSearch:searched<1};const line=autoTryOne(o,c,opt);if(line){if(opt.didSearch)searched++;lines.push(line)}else lines.push(`<div>${o.n}｜留待調用（${autoIdleReason(c)}）｜<span style="color:#ffd77a">未鎖定，可調遣</span></div>`)}
  return lines}
 function autoRun(){const out=[];facCities(0).forEach(c=>{if(!c.auto)return;const idle=offsIn(c.id,0).filter(o=>!o.done);const needAward=autoOn(c,"award")&&offsIn(c.id,0).some(x=>!isLord(x)&&x.loy<100&&c.gold>=50);if(!idle.length&&!needAward)return;const n=idle.length;const l=autoCity(c);if(!l.length)return;out.push(`<div><b>${c.n}（自治・未指揮 ${n}人・${autoScopeTxt(c)}）</b></div>`);l.forEach(x=>out.push(x))});if(out.length)out.unshift("<div><b style=\"color:#ffd77a\">—— 未指揮武將・自治 ——</b></div>");return out}
 async function setAutoAll(on){if(!on){G.autoAll=false;facCities(0).forEach(c=>c.auto=false);render();toast("全部城市 自治 OFF");return}const sample=facCities(0)[0];if(!sample)return;const r=await autoConfig(sample);if(r==null||r=="off"){if(r=="off"){G.autoAll=false;facCities(0).forEach(c=>c.auto=false);render()}return}const cmd={...sample.autoCmd};G.autoAll=true;facCities(0).forEach(c=>{c.autoCmd={...cmd};c.auto=true});render();toast(`全部城市 自治 ON：${autoScopeTxt(sample)}`)}
@@ -1253,7 +1255,7 @@ async function endTurn(){if(ending)return;ending=true;$("#bEnd").disabled=true;t
  schoolTick(rep);gearDecayTick(rep);if(newM){payroll(rep);syncOffices();G.factions.forEach((F,f)=>{if(f>0&&F.alive)autoAppointOffices(f,{mode:"fill"})})}woundNeglectTick();riotTick(rep);popTick(rep);gatherFree(rep);{const pl=promoList();if(pl.length){rep.push("📜 可晉升（至「人事」批准）：");pl.forEach(o=>rep.push(`　${o.n} → ${RANKS[Math.min(9,rk(o)+1)]||"?"}`))}}G.offs.forEach(o=>{o.done=false;if(o.st=="serve"&&o.f>=0&&!isLord(o)&&o.loy<(o.f==0?25:35)&&R()<.1/3){if(o.f==0)rep.push(`⚠️ ${o.n} 不滿待遇，出奔下野`);revokeItem(o,true);o.f=-1;o.st="free";logMsg(`${o.n} 出奔下野`)}});schClean();schBusy();devJobsTick(rep);techJobsTick(rep);awardJobsTick(rep);
  checkFactions();await titleTick();save("auto");render();
  if(!facCities(0).length){await modal("遊戲結束",`${fname(0)}軍已無城池……天下大勢已去。`,[{t:"回到標題",v:1}]);location.reload();return}
- if(facCities(0).length==G.cities.length){await modal("天下統一！",`${G.year}年，${fname(0)}終於一統天下，開創太平盛世！`,[{t:"再玩一次",v:1}]);location.reload();return}
+ if(facCities(0).length==G.cities.length){if(G.uniTurn==null){G.uniTurn=G.year*36+(G.month-1)*3+(G.xun||0);G.uniYear=G.year}if(!G.unifiedAck){const _u=await modal("天下統一！",`${G.year}年，${fname(0)}終於一統天下，開創太平盛世！<br>是否結束遊戲？`,[{t:"繼續",v:0},{t:"結束",v:1,cls:"pri"}]);if(_u){await showVictory(true);return}G.unifiedAck=true;save("auto");render()}}else if(G.unifiedAck){G.unifiedAck=false;G.uniTurn=null;G.uniYear=null;render()}
  if(debut.length)await modal(`${G.year}年 新武將登場`,`<p>傳聞以下人物已出仕在野，可至該城「搜索」：</p>`+debut.map(o=>`<div class='orow'><span class='nm'>${o.n}</span><span>${C(o.c).n}　統${o.t} 武${o.w} 智${o.z} 政${o.p} 魅${o.m}</span></div>`).join(""));
  const head=newM&&G.month==7?"秋收・糧收入":"";const hits=G._plotHits||[];const wounds=G._woundDyn||[];const hasAuto=autoLines.length>0;const hasDyn=hasAuto||hits.length||wounds.length;if(rep.length||head||hasDyn){const hitBlk=hits.length?`<b style="color:#ffa64d">—— 敵計來襲 ——</b>`+hits.join("")+(hasAuto||wounds.length||rep.length?"<br>":""):"";const woundBlk=wounds.length?`<b style="color:#f88">—— 傷員動態 ——</b>`+wounds.join("")+(hasAuto||rep.length?"<br>":""):"";const body=hitBlk+woundBlk+(hasAuto?"":"")+rep.map(x=>/^</.test(x)?x:`<div>${x}</div>`).join("")+(G.log.length?"<hr>"+G.log.slice(0,6).map(x=>/^</.test(x)?x:`<div style="font-size:12px;opacity:.9">${x}</div>`).join(""):"");await modal(`${dateStr()}${hasAuto?" 自治":""}${hasDyn&&!hasAuto?" 動態":""}${head?" "+head:""}`,body)}else toast(`${dateStr()}　本旬金收入 +${gsum}`,2500);
  if(newM&&G.month%3==1&&G.quizM!==G.year*100+G.month&&facCities(0).length){G.quizM=G.year*100+G.month;await quizTick();save("auto");render()}
@@ -1586,8 +1588,8 @@ const devCost=cur=>Math.round(50*Math.sqrt(cExp(cur)));
 function gatherFree(rep){G.offs.forEach(o=>{if(o.dead||(o.st!="free"&&o.st!="hidden"))return;if(o.n=="諸葛亮"&&o.st=="hidden")return;const here=C(o.c);const nb=adj(o.c).map(C).filter(c=>c.pop>here.pop*1.2).sort((a,b)=>b.pop-a.pop)[0];if(!nb)return;
  if(R()<Math.min(.1,.08/3*nb.pop/here.pop)){o.c=nb.id;if(o.st=="free"){logMsg(`在野武將 ${o.n} 由${here.n}前往${nb.n}`);if(rep&&(nb.f==0||here.f==0))rep.push(`在野武將 ${o.n} ${nb.f==0?"來到":"離開"}${nb.f==0?nb.n:here.n}`)}}})}
 // 俸祿：每月由所在城支付（君主不支薪），金不足則忠誠-5
-const OFFT={"9": "大司馬|大將軍|大司空|丞相|太傅", "8": "太尉,大都督|驃騎將軍,車騎將軍|司空,尚書令|司徒,錄尚書事|太常,光祿勳", "7": "中軍都督,撫軍都督,衛軍都督|前將軍,後將軍,左將軍|軍師,太史令,中書令|御史大夫,尚書僕射,廷尉|衛尉,太僕,大鴻臚", "6": "征東都督,征西都督,征南都督,征北都督|鎮東將軍,鎮西將軍,鎮南將軍,鎮北將軍|秘書令,著作郎,太樂令,太醫令|司隸校尉,尚書,侍中,黃門侍郎|宗正,少府,大司農,將作大匠", "5": "安東都督,安西都督,安南都督,安北都督,平東都督|平西將軍,平南將軍,平北將軍,牙門將軍,偏將軍|軍師中郎將,主簿,記室,參軍,太史丞|州刺史,太守,長史,治中從事,別駕從事|五官中郎將,左中郎將,右中郎將,虎賁中郎將,羽林中郎將", "4": "護軍,監軍,騎都尉,屯騎校尉,步兵校尉,長水校尉|射聲校尉,越騎校尉,破虜校尉,盪寇校尉,橫江校尉,討虜校尉|司金中郎將,司鹽校尉,兵曹掾,賊曹掾,文學掾,卜曹吏|功曹,倉曹掾,戶曹掾,金曹掾,法曹掾,奏曹掾|縣令,縣長,都尉,市丞,園丞,樂府吏", "3": "軍候,曲長,屯長,隊長,百人將,什長,伍長|門下督,帳下督,哨長,斥候長,旗手長,鼓吏,烽燧長|書佐,令史,醫曹吏,記室佐,參軍佐,太史佐,算曹吏|尉曹掾,決曹掾,兵馬掾,郵亭長,鄉嗇夫,坊正,獄掾|亭長,里正,市亭長,廄丞,倉丞,津吏,小吏"};
-const OBON={9:8,8:6,7:5,6:4,5:3,4:2,3:1},OSK=["t","w","z","p","m"],OFFICES=[];[9,8,7,6,5,4,3].forEach(r=>OFFT[r].split("|").forEach((g,i)=>g.split(",").forEach(n=>OFFICES.push({id:`r${r}_${OSK[i]}_${n}`,n,rk:r,sk:OSK[i],b:OBON[r]}))));const OFFI={};OFFICES.forEach(d=>OFFI[d.id]=d);
+const OFFT={"9": "大司馬|大將軍|大司空|丞相|", "8": "太尉,大都督|驃騎將軍,車騎將軍|司空,尚書令|司徒,錄尚書事|太常,光祿勳", "7": "中軍都督,撫軍都督,衛軍都督,中領軍|前將軍,後將軍,左將軍,右將軍|軍師,太史令,中書令,軍師祭酒|御史大夫,尚書僕射,廷尉,御史中丞|衛尉,太僕,大鴻臚,執金吾", "6": "征東都督,征西都督,征南都督,征北都督,鎮軍都督,中護軍,領軍將軍|鎮東將軍,鎮西將軍,鎮南將軍,鎮北將軍,征東將軍,征西將軍,征虜將軍|秘書令,著作郎,太樂令,太醫令,散騎常侍,中書侍郎,太學博士|司隸校尉,尚書,侍中,黃門侍郎,給事中,尚書左丞,尚書右丞|宗正,少府,大司農,將作大匠,城門校尉,大長秋,光祿大夫", "5": "安東都督,安西都督,安南都督,安北都督,平東都督,平西都督,平南都督,平北都督,護軍將軍,監軍將軍|平西將軍,平南將軍,平北將軍,牙門將軍,偏將軍,裨將軍,安東將軍,安西將軍,安南將軍,安北將軍|軍師中郎將,主簿,記室,參軍,太史丞,從事中郎,秘書丞,著作佐郎,太醫丞,太樂丞|州刺史,太守,長史,治中從事,別駕從事,郡丞,司馬,治書侍御史,尚書郎,典農中郎將|五官中郎將,左中郎將,右中郎將,虎賁中郎將,羽林中郎將,奉車都尉,駙馬都尉,議郎,諫議大夫,太中大夫", "4": "護軍,監軍,騎都尉,屯騎校尉,步兵校尉,長水校尉,胡騎校尉,中軍校尉,前軍校尉,後軍校尉,左軍校尉,右軍校尉,水軍都尉,關都尉,農都尉,屬國都尉|射聲校尉,越騎校尉,破虜校尉,盪寇校尉,橫江校尉,討虜校尉,折衝校尉,揚武校尉,奮武校尉,建武校尉,昭武校尉,武衛校尉,陷陣校尉,先登校尉,虎威校尉,鷹揚校尉|司金中郎將,司鹽校尉,兵曹掾,賊曹掾,文學掾,卜曹吏,議曹掾,禮曹掾,樂曹掾,史曹掾,學官祭酒,軍謀掾,記室掾,參軍掾,太史掾,算學博士|功曹,倉曹掾,戶曹掾,金曹掾,法曹掾,奏曹掾,辭曹掾,民曹掾,田曹掾,水曹掾,鎧曹掾,集曹掾,比曹掾,轉運掾,典農校尉,度支校尉|縣令,縣長,都尉,市丞,園丞,樂府吏,中散大夫,朝請大夫,奉朝請,羽林監,虎賁郎,期門郎,太常丞,鴻臚丞,太僕丞,衛尉丞", "3": "軍候,曲長,屯長,隊長,百人將,什長,伍長,假司馬,別部司馬,軍正司馬,前曲軍候,後曲軍候,左曲軍候,右曲軍候,東屯長,西屯長,南屯長,北屯長,前營隊長,後營隊長,左營隊長,右營隊長,水軍軍候,輜重軍候|門下督,帳下督,哨長,斥候長,旗手長,鼓吏,烽燧長,部曲督,前鋒督,後衛督,左翼督,右翼督,先鋒隊長,陷陣隊長,遊騎長,輕騎長,強弩長,長槍長,刀盾長,水兵長,攻城督,守城督,夜巡督,營門督|書佐,令史,醫曹吏,記室佐,參軍佐,太史佐,算曹吏,典書令史,蘭臺令史,尚書令史,秘書令史,主簿佐,文學佐,卜筮佐,星曆佐,醫藥佐,軍議佐,輿圖佐,工巧佐,木工佐,鐵工佐,造船佐,火器佐,農政佐|尉曹掾,決曹掾,兵馬掾,郵亭長,鄉嗇夫,坊正,獄掾,督郵,東部督郵,西部督郵,南部督郵,北部督郵,縣丞,縣尉,主記室,賊曹吏,戶曹吏,倉曹吏,金曹吏,法曹吏,田曹吏,水曹吏,鹽鐵吏,關津令史|亭長,里正,市亭長,廄丞,倉丞,津吏,小吏,三老,孝悌,力田,東市令,西市令,南市令,北市令,郵驛長,館驛長,渡口長,橋道吏,苑囿吏,祠祀吏,禮儀吏,樂舞吏,司儀吏,宣撫吏"};
+const OBON={9:8,8:6,7:5,6:4,5:3,4:2,3:1},OSK=["t","w","z","p","m"],OFFICES=[];[9,8,7,6,5,4,3].forEach(r=>OFFT[r].split("|").forEach((g,i)=>g.split(",").filter(Boolean).forEach(n=>OFFICES.push({id:`r${r}_${OSK[i]}_${n}`,n,rk:r,sk:OSK[i],b:OBON[r]}))));const OFFI={};OFFICES.forEach(d=>OFFI[d.id]=d);
 const facMaxRk=f=>G.offs.reduce((m,o)=>!o.dead&&o.f==f&&o.st=="serve"?Math.max(m,rk(o)):m,0);
 const offUnl=f=>{const m=facMaxRk(f);return m<3?[]:OFFICES.filter(d=>d.rk<=m)};
 const officeOf=o=>{if(!G||!o||o.f<0||o.dead||o.st!="serve")return null;const F=G.factions[o.f];if(!F||!F.offices)return null;for(const id in F.offices)if(F.offices[id]===o.id)return OFFI[id]||null;return null};
@@ -1767,7 +1769,60 @@ function cityTable(){const rows=G.cities.slice();const freeN=c=>G.offs.filter(o=
   {h:"人口",v:r=>r.pop,f:r=>(r.pop/10000).toFixed(1)+"萬"},{h:"農業",v:r=>r.agri},{h:"商業",v:r=>r.com},{h:"城防",v:r=>r.def},{h:"兵力",v:r=>r.troops},{h:"訓練",v:r=>r.train},{h:"民忠",v:r=>r.loy},
   {h:"金",v:r=>r.gold},{h:"糧",v:r=>r.food},{h:"傷員",v:r=>r.wound||0},{h:"武將",v:r=>offsIn(r.id).filter(o=>o.f==r.f).length},{h:"在野",v:r=>freeN(r)},{h:"自治",v:r=>r.f==0?(r.auto?1:0):-1,f:r=>r.f==0?(r.auto?"⚙ON":"OFF"):"-"}],
   rows,r=>{modal.close(null);openCity(r.id)},[["全部","all",()=>true],["我方","mine",r=>r.f==0],["他勢力","other",r=>r.f!=0]])}
-$("#bEnd").onclick=endTurn;$("#bMenu").onclick=menu;$("#bOff").onclick=officerTable;$("#bFac").onclick=facTable;$("#bCity").onclick=cityTable;
+function calcMerit(){
+ const cs=facCities(0),nC=cs.length,totPop=cs.reduce((a,c)=>a+(c.pop||0),0),totTr=cs.reduce((a,c)=>a+(c.troops||0),0);
+ const avgLoy=nC?Math.round(cs.reduce((a,c)=>a+(c.loy||0),0)/nC):0;
+ const mos=myOffs(),nO=mos.length,highRk=mos.filter(o=>!isLord(o)&&rk(o)>=7).length;
+ const offHeld=Object.keys((G.factions[0]||{}).offices||{}).length;
+ const treas=mos.reduce((a,o)=>a+(o.items||[]).length,0)+(G.vault||[]).length;
+ const tB=techLv(0,"步"),tG=techLv(0,"弓"),tQ=techLv(0,"騎"),tSum=tB+tG+tQ;
+ const curX=G.year*36+(G.month-1)*3+(G.xun||0);
+ const postX=G.uniTurn!=null?Math.max(0,curX-G.uniTurn):0,postY=+(postX/36).toFixed(1);
+ const pPop=Math.min(180,Math.round(nC*1.5+Math.min(114,totPop/200000)));
+ const pTr=Math.min(120,Math.round(totTr/5000));
+ const pOff=Math.min(140,Math.round(nO*.5));
+ const pRk=Math.min(140,Math.round(Math.min(70,highRk*2)+Math.min(70,offHeld*.5)));
+ const pTrs=Math.min(100,Math.round(treas*1.25));
+ const pTech=Math.min(120,Math.round(((tSum-3)/27)*120));
+ const pLoy=Math.min(120,Math.round(Math.max(0,avgLoy-30)/70*120));
+ const pStb=Math.min(80,Math.round((postX/36)*16));
+ const total=pPop+pTr+pOff+pRk+pTrs+pTech+pLoy+pStb;
+ const popW=(totPop/10000).toFixed(1),trW=(totTr/10000).toFixed(1),nm=fname(0),yr=G.year;
+ const tiers=[
+  [880,"上上","千古一帝",`西元${yr}年，${nm}廓清宇內，領有${nC}城、生齒${popW}萬口，擁精兵${trW}萬而甲械皆臻上乘（步${tB}弓${tG}騎${tQ}）。麾下群賢${nO}名，三品重臣${highRk}員、朝堂任官${offHeld}席，兼收珍寶${treas}件，四海民忠達${avgLoy}，定鼎後垂拱治世${postY}年。德威並濟，功邁漢唐，誠千古一帝也！`],
+  [800,"上中","聖明英主",`西元${yr}年，${nm}混一海內，坐擁${nC}城、民戶${popW}萬口，聚甲兵${trW}萬、三軍科研（步${tB}弓${tG}騎${tQ}）卓有成效。帳下名臣${nO}員、三品以上${highRk}人，府庫珍寶${treas}件，九州平均民忠${avgLoy}，統一後復理政${postY}年。文治武功俱臻上乘，足稱聖明英主，青史流芳。`],
+  [710,"上下","一代雄主",`西元${yr}年，${nm}平定群雄，盡有天下${nC}城、生民${popW}萬口，握精銳${trW}萬、三軍技藝達步${tB}弓${tG}騎${tQ}。招納英才${nO}名，任官${offHeld}員、典藏珍寶${treas}件，郡縣民忠平均${avgLoy}，定鼎後安民${postY}年。雖距至善尚差一籌，然雄才大略已冠絕當世，無愧一代雄主之譽。`],
+  [620,"中上","開國明君",`西元${yr}年，${nm}終結亂世，統轄${nC}城、戶口${popW}萬口，整軍${trW}萬眾，科研（步${tB}弓${tG}騎${tQ}）漸成體系。麾下武將${nO}名、高品重臣${highRk}人，收珍寶${treas}件，海內民忠${avgLoy}，治世${postY}年。根基已固、綱紀初立，若能再厚民生、廣納賢良，必可臻於大治，稱開國明君不為過。`],
+  [530,"中中","中興之主",`西元${yr}年，${nm}削平諸侯，收復${nC}城、人口${popW}萬口，存兵${trW}萬、三兵科技步${tB}弓${tG}騎${tQ}。帳下聚將${nO}名，任官${offHeld}席，藏寶${treas}件，天下民忠平均${avgLoy}，統一後歷${postY}年。大局雖定而百廢猶待俱興，文武典章尚有可進之處，堪列中興之主，勉力持盈可也。`],
+  [440,"中下","守成之君",`西元${yr}年，${nm}既平四方，領${nC}城、生齒${popW}萬口，擁兵${trW}萬，科技止於步${tB}弓${tG}騎${tQ}。麾下臣屬${nO}人、朝官${offHeld}席，珍寶${treas}件，郡縣民忠${avgLoy}，定鼎後僅治${postY}年。雖能戡亂定鼎，然府庫、官制與民心多未大成，猶須休養生息以固國本，評為守成之君。`],
+  [350,"下上","定鼎之雄",`西元${yr}年，${nm}席捲天下${nC}城，然生民僅${popW}萬口、存兵${trW}萬，三軍科研（步${tB}弓${tG}騎${tQ}）尚淺。麾下武將${nO}名、高品${highRk}員，寶物${treas}件，海內平均民忠${avgLoy}，統一後歷${postY}年。重武略而輕內治，雖成一統之名，尚乏長治久安之實，僅足稱定鼎之雄耳。`],
+  [260,"下中","草創之主",`西元${yr}年，${nm}雖據${nC}城而號一統，然戶口${popW}萬口、兵馬${trW}萬皆顯單薄，科研僅步${tB}弓${tG}騎${tQ}。帳下將吏${nO}人、任官${offHeld}席，珍寶${treas}件，百姓民忠平均${avgLoy}，定鼎後歷${postY}年。草創粗定、綱維未舉，內政軍備俱待重整，史筆評為草創之主。`],
+  [-1,"下下","僥倖之勝",`西元${yr}年，${nm}名義領有${nC}城，然生齒僅${popW}萬口、兵力${trW}萬，軍工（步${tB}弓${tG}騎${tQ}）疏陋，麾下僅${nO}名將佐、任官${offHeld}席，珍寶${treas}件，民忠低至${avgLoy}，定鼎後歷${postY}年。內無深厚根基、外乏百官氣象，此番一統實屬時勢僥倖，亟需勵精圖治方免覆亡。`]
+ ];
+ const tier=tiers.find(t=>total>=t[0]);
+ const rows=[
+  ["海內戶口",`${nC}城・${popW}萬口`,pPop,180],
+  ["甲兵武備",`${trW}萬兵`,pTr,120],
+  ["群賢畢至",`武將${nO}名`,pOff,140],
+  ["朝堂爵祿",`三品以上${highRk}・任官${offHeld}`,pRk,140],
+  ["海內寶物",`珍寶${treas}件`,pTrs,100],
+  ["軍工科研",`步${tB} 弓${tG} 騎${tQ}`,pTech,120],
+  ["民心歸附",`平均民忠${avgLoy}`,pLoy,120],
+  ["統一治世",`定鼎後${postY}年`,pStb,80]
+ ];
+ return{total,grade:tier[1],title:tier[2],comment:tier[3],rows,nC,nO,yr,nm};
+}
+async function showVictory(direct){
+ const m=calcMerit();
+ const tbl=`<table style="width:100%;border-collapse:collapse;font-size:12px;margin:8px 0"><thead><tr style="border-bottom:1px solid #8a6a3a;color:#ffd77a"><th style="text-align:left;padding:3px 4px">評定項目</th><th style="text-align:left;padding:3px 4px">實績</th><th style="text-align:right;padding:3px 4px">得分</th></tr></thead><tbody>`+
+  m.rows.map(([k,v,sc,mx])=>`<tr style="border-bottom:1px solid #3a2a18"><td style="padding:3px 4px">${k}</td><td style="padding:3px 4px;color:#e6d5b8">${v}</td><td style="padding:3px 4px;text-align:right;color:#ffd77a">${sc} / ${mx}</td></tr>`).join("")+
+  `<tr style="border-top:1px solid #8a6a3a;font-weight:bold"><td style="padding:4px">功績總分</td><td style="padding:4px;color:#ffd77a">九品評等：${m.grade}・${m.title}</td><td style="padding:4px;text-align:right;color:#ffd77a">${m.total} / 1000</td></tr></tbody></table>`;
+ const body=`<div style="text-align:center;margin-bottom:6px"><div style="font-size:13px;color:#e6d5b8">${m.yr}年，${m.nm}一統天下・領有 ${m.nC} 城・麾下 ${m.nO} 名</div><div style="margin-top:6px;display:inline-block;padding:4px 14px;border:1px solid #ffd77a;border-radius:6px;background:#3a2410;color:#ffd77a;font-size:20px;font-weight:bold">${m.grade}・${m.title}　<span style="font-size:15px">(${m.total}分)</span></div></div>${tbl}<div style="background:#26170b;border:1px solid #7a5a2a;border-radius:6px;padding:8px 10px;font-size:13px;line-height:1.65;color:#f3e6cc"><div style="color:#ffd77a;font-weight:bold;margin-bottom:3px">史臣評語</div>${m.comment}</div>`;
+ const btns=direct?[{t:"再玩一次",v:1,cls:"pri"}]:[{t:"返回遊戲",v:0},{t:"再玩一次",v:1,cls:"pri"}];
+ const ok=await modal("天下統一・功績評定",body,btns);
+ if(ok)location.reload();
+}
+$("#bVictory").onclick=()=>showVictory(false);$("#bEnd").onclick=endTurn;$("#bMenu").onclick=menu;$("#bOff").onclick=officerTable;$("#bFac").onclick=facTable;$("#bCity").onclick=cityTable;
 $("#bBgm").onclick=bgmToggle;$("#tBgm").onclick=bgmToggle;bgmLoad();
 ["tNew","tNew2","tLoad","tScen","tBgm"].forEach(id=>{const el=$("#"+id);if(el)el.addEventListener("click",bgmUnlock)});
 
