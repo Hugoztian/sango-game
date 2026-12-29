@@ -958,11 +958,13 @@ const autoRep=(o,proj,eff,sk,st,xe)=>`<div>${o.n}｜${proj}｜${eff}｜${sk}${st
 const autoIdleReason=c=>cmdMaxed(c,"開發")?"本城已滿":`條件不足・金${c.gold}`;
 function autoTryOne(o,c,opts){ensureAutoCmd(c);
  const canGold=n=>c.gold>=n;const craftK=["arms","bows","horses"].filter(k=>autoOn(c,k));
- if(autoOn(c,"plot")){ /* 神醫優先（智≥80）：傷員<3000一次全治，否則按比例。其次對鄰敵離間／煽動／掠奪 */
+ const noGoldDev=autoOn(c,"dev")&&!cmdMaxed(c,"開發")&&!canGold(BUDGET[rk(o)]);
+ if(autoOn(c,"plot")){ /* 神醫優先（智≥80）：傷員<3000一次全治；其次療傷（智≥50）；再對鄰敵掠奪／離間／煽動 */
   if((c.wound||0)>0&&o.z>=80){const cost=medCost(o,2);if(canGold(cost)){c.gold-=cost;o.done=true;const w=c.wound|0,amt=medHealPrev(o,c,2),heal=applyWoundHeal(c,amt);const xe=gainExp(o,XP.plot,o.z);logMsg(`${o.n} 於${c.n}神醫 ${heal}`);return autoRep(o,"神醫",`傷員−${heal}→兵力+${heal}（餘${c.wound}${w<3000?"・一次全治":""}）`,"智力",o.z,xe)}}
+  if((c.wound||0)>0&&o.z>=50){const cost=medCost(o,1);if(canGold(cost)){c.gold-=cost;o.done=true;const amt=medHealPrev(o,c,1),heal=applyWoundHeal(c,amt);const xe=gainExp(o,XP.plot,o.z);return autoRep(o,"療傷",`傷員−${heal}→兵力+${heal}（餘${c.wound}）`,"智力",o.z,xe)}}
   const foes=adj(c.id).map(C).filter(e=>e.f>=0&&e.f!=0);
-  if(foes.length){const needLoot=c.gold<400||c.food<foodUse(c)*6;
-   if(needLoot&&o.t>=55){const t=foes.filter(e=>e.gold>80||e.food>400).sort((a,b)=>(b.gold+b.food)-(a.gold+a.food))[0]||foes.slice().sort((a,b)=>(b.gold+b.food)-(a.gold+a.food))[0];if(t){o.done=true;if(R()<plunderP(o,t)){const sg=Math.min(t.gold,Math.min(220,Math.round(t.gold*(.08+.07*R()))));const sf=Math.min(t.food,Math.min(900,Math.round(t.food*(.08+.07*R()))));t.gold-=sg;t.food-=sf;c.gold+=sg;c.food+=sf;t.loy=Math.max(0,t.loy-ri(1,4));const xe=gainExp(o,XP.plot,o.t);logMsg(`${o.n} 掠奪${t.n} 金${sg}・糧${sf}`);return autoRep(o,"掠奪",`自${t.n} 金+${sg} 糧+${sf}`,"統率",o.t,xe)}const xe=gainExp(o,XP.fail,o.t);return autoRep(o,"掠奪",`對${t.n}失敗`,"統率",o.t,xe)}}
+  if(foes.length){const needLoot=c.gold<400||c.food<foodUse(c)*6||noGoldDev;
+   if(needLoot&&o.t>=(noGoldDev?45:55)){const t=foes.filter(e=>e.gold>80||e.food>400).sort((a,b)=>(b.gold+b.food)-(a.gold+a.food))[0]||foes.slice().sort((a,b)=>(b.gold+b.food)-(a.gold+a.food))[0];if(t){o.done=true;if(R()<plunderP(o,t)){const sg=Math.min(t.gold,Math.min(220,Math.round(t.gold*(.08+.07*R()))));const sf=Math.min(t.food,Math.min(900,Math.round(t.food*(.08+.07*R()))));t.gold-=sg;t.food-=sf;c.gold+=sg;c.food+=sf;t.loy=Math.max(0,t.loy-ri(1,4));const xe=gainExp(o,XP.plot,o.t);logMsg(`${o.n} 掠奪${t.n} 金${sg}・糧${sf}`);return autoRep(o,"掠奪",`自${t.n} 金+${sg} 糧+${sf}`,"統率",o.t,xe)}const xe=gainExp(o,XP.fail,o.t);return autoRep(o,"掠奪",`對${t.n}失敗`,"統率",o.t,xe)}}
    if(o.z>=55){const marks=foes.flatMap(e=>offsIn(e.id).filter(x=>x.f==e.f&&!isLord(x)&&x.st=="serve")).sort((a,b)=>a.loy-b.loy||b.z-a.z);if(marks.length&&(o.z>=marks[0].z-5||R()<.55)){const t=marks[0];const cost=plotCost(o,t.f);if(canGold(cost)){c.gold-=cost;o.done=true;if(R()<plotP(o,t)){const d=ri(6,16);t.loy=Math.max(0,t.loy-d);const xe=gainExp(o,XP.plot,o.z);return autoRep(o,"離間",`${t.n} 忠誠−${d}（${t.loy}）`,"智力",o.z,xe)}const xe=gainExp(o,XP.fail,o.z);return autoRep(o,"離間",`${t.n} 拒絕`,"智力",o.z,xe)}}
     const t=foes.slice().sort((a,b)=>b.troops-a.troops||a.loy-b.loy)[0];const cost2=plotCost(o,t.f);if(canGold(cost2)){c.gold-=cost2;o.done=true;if(R()<stirP(o,t)){const dl=ri(6,15);t.loy=Math.max(0,t.loy-dl);t.troops=Math.round(t.troops*.9);const xe=gainExp(o,XP.plot,o.z);return autoRep(o,"煽動",`${t.n} 民忠−${dl}・兵約九成`,"智力",o.z,xe)}const xe=gainExp(o,XP.fail,o.z);return autoRep(o,"煽動",`對${t.n}失敗`,"智力",o.z,xe)}}}}
  if(autoOn(c,"hire")){const t=G.offs.find(x=>!x.dead&&x.c==c.id&&x.st=="free"&&!x.fired);if(t){o.done=true;if(R()<hireP(o,t)){t.f=0;t.st="serve";t.loy=ri(70,90);recruitRank(t);t.done=true;const xe=gainExp(o,XP.dev,o.m);logMsg(`${t.n} 加入${fname(0)}軍`);return autoRep(o,"登用",`成功招攬${t.n}`,"魅力",o.m,xe)}const xe=gainExp(o,XP.fail,o.m);return autoRep(o,"登用",`招攬${t.n}失敗`,"魅力",o.m,xe)}}
@@ -970,16 +972,16 @@ function autoTryOne(o,c,opts){ensureAutoCmd(c);
  if(autoOn(c,"tech")){const ty=["步","弓","騎"].filter(t=>techLv(c.f,t)<TECH_MAX&&techPostOK(c,t)&&o[techOffSk(t)]>=techOffNeed(c,t)).sort((a,b)=>techLv(c.f,a)-techLv(c.f,b))[0];if(ty){const sk=techOffSk(ty),k=techCost(techLv(c.f,ty),ty);if(canGold(k.g)&&c.food>=k.f){const e0=o.exp|0,raw=doTech(o,c,ty),xe=(o.exp|0)-e0;if(o.done){const g=(raw.match(/科研 \+(\d+)/)||[])[1];return autoRep(o,`科研・${TY[ty].n}`,g?`+${g}・現Lv${techLv(c.f,ty)}`:"完成",SKN[sk],o[sk],xe)}}}}
  if(autoOn(c,"rec")&&recCap(c)>0&&gearCap(c)>c.troops){if(canGold(recCost(o))){const e0=o.exp|0,raw=doRec(o,c,0),xe=(o.exp|0)-e0;if(o.done){const g=(raw.match(/徵得 (\d+)/)||[])[1];return autoRep(o,"徵兵",g?`兵力+${g}（現${c.troops}）`:"完成","統率",o.t,xe)}}}
  if(autoOn(c,"dev")&&c.loy<100&&canGold(BUDGET[rk(o)])){const e0=o.exp|0,old=c.loy;doDev(o,c,"loy");const xe=(o.exp|0)-e0;if(o.done)return autoRep(o,"安撫",`民忠${old}→${c.loy}`,"魅力",o.m,xe)}
- if(autoOn(c,"dev")&&canGold(BUDGET[rk(o)])){const cands=[];if((c.ind|0)<devCap(c,"ind"))cands.push(["ind",o.z,"智力"]);if(c.agri<devCap(c,"agri"))cands.push(["agri",o.p,"政治"]);if(c.com<devCap(c,"com"))cands.push(["com",o.p,"政治"]);if(c.def<devCap(c,"def"))cands.push(["def",o.w,"武力"]);cands.sort((a,b)=>b[1]-a[1]);for(const [t,st,sk] of cands){const e0=o.exp|0,old=c[t]|0;doDev(o,c,t);const xe=(o.exp|0)-e0;if(o.done){const d=(c[t]|0)-old;return autoRep(o,`開發・${TNM[t]}`,`${old}→${c[t]}（${d>=0?"+":""}${d}）`,sk,st,xe)}break}}
+ if(autoOn(c,"dev")&&canGold(BUDGET[rk(o)])){const cands=[];if((c.ind|0)<devCap(c,"ind"))cands.push(["ind",o.z,"智力"]);if(c.agri<devCap(c,"agri"))cands.push(["agri",o.p,"政治"]);if(c.com<devCap(c,"com"))cands.push(["com",o.p,"政治"]);if(c.def<devCap(c,"def"))cands.push(["def",o.w,"武力"]);cands.sort((a,b)=>b[1]-a[1]||((c[a[0]]|0)/Math.max(1,devCap(c,a[0])))-((c[b[0]]|0)/Math.max(1,devCap(c,b[0]))));for(const [t,st,sk] of cands){const e0=o.exp|0,old=c[t]|0;doDev(o,c,t);const xe=(o.exp|0)-e0;if(o.done){const d=(c[t]|0)-old;return autoRep(o,`開發・${TNM[t]}`,`${old}→${c[t]}（${d>=0?"+":""}${d}）`,sk,st,xe)}break}}
  if(autoOn(c,"train")&&c.train<100){const tc=trainCost(o);if(canGold(tc.g)&&c.food>=tc.f){const e0=o.exp|0,old=c.train;doTrain(o,c);const xe=(o.exp|0)-e0;if(o.done)return autoRep(o,"訓練",`訓練度${old}→${c.train}`,"武力",o.w,xe)}}
- if(autoOn(c,"search")&&(!opts||opts.allowSearch!==false)){const hasHid=G.offs.some(x=>x.st=="hidden"&&x.c==c.id&&!x.dead);if(hasHid||(G.items&&G.items.length)){if(opts)opts.didSearch=true;const e0=o.exp|0;const raw=doSearch(o,c);const xe=(o.exp|0)-e0;const eff=raw.replace(/<[^>]+>/g,"").replace(new RegExp("^"+o.n.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")),"").replace(/（智力\d+）/,"").replace(/經驗\+\d+/g,"").trim();return autoRep(o,"搜索",eff||"完成","智力",o.z,xe)}}
+ if(autoOn(c,"search")&&((!opts||opts.allowSearch!==false)||(noGoldDev&&opts&&opts.allowNoGoldSearch))){const hasHid=G.offs.some(x=>x.st=="hidden"&&x.c==c.id&&!x.dead);if(hasHid||(G.items&&G.items.length)||noGoldDev){if(opts)opts.didSearch=true;const e0=o.exp|0;const raw=doSearch(o,c);const xe=(o.exp|0)-e0;const eff=raw.replace(/<[^>]+>/g,"").replace(new RegExp("^"+o.n.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")),"").replace(/（智力\d+）/,"").replace(/經驗\+\d+/g,"").trim();return autoRep(o,"搜索",eff||"完成","智力",o.z,xe)}}
  return null} /* 無可用工作時不鎖定 o.done，留待玩家調用 */
 function autoCity(c){const lines=[];ensureAutoCmd(c);
  if(autoOn(c,"award")){const need=offsIn(c.id,0).filter(x=>!isLord(x)&&x.loy<100).sort((a,b)=>a.loy-b.loy);const got=[];for(const t of need){if(c.gold<50)break;c.gold-=50;const old=t.loy;t.loy=100;got.push(`${t.n} ${old}→100`)}if(got.length)lines.push(`<div>褒賞｜${got.join("・")}｜金−${got.length*50}</div>`)}
  const os=offsIn(c.id,0).filter(o=>!o.done);if(!os.length)return lines;
  const order=[...os].sort((a,b)=>(b.z+b.p+b.t+b.w+b.m)-(a.z+a.p+a.t+a.w+a.m));
  let searched=0;
- for(const o of order){if(o.done)continue;const opt={allowSearch:searched<1};const line=autoTryOne(o,c,opt);if(line){if(opt.didSearch)searched++;lines.push(line)}else lines.push(`<div>${o.n}｜留待調用（${autoIdleReason(c)}）｜<span style="color:#ffd77a">未鎖定，可調遣</span></div>`)}
+ for(const o of order){if(o.done)continue;const opt={allowSearch:searched<1,allowNoGoldSearch:true};const line=autoTryOne(o,c,opt);if(line){if(opt.didSearch)searched++;lines.push(line)}else lines.push(`<div>${o.n}｜留待調用（${autoIdleReason(c)}）｜<span style="color:#ffd77a">未鎖定，可調遣</span></div>`)}
  return lines}
 function autoRun(){const out=[];facCities(0).forEach(c=>{if(!c.auto)return;const idle=offsIn(c.id,0).filter(o=>!o.done);const needAward=autoOn(c,"award")&&offsIn(c.id,0).some(x=>!isLord(x)&&x.loy<100&&c.gold>=50);if(!idle.length&&!needAward)return;const n=idle.length;const l=autoCity(c);if(!l.length)return;out.push(`<div><b>${c.n}（自治・未指揮 ${n}人・${autoScopeTxt(c)}）</b></div>`);l.forEach(x=>out.push(x))});if(out.length)out.unshift("<div><b style=\"color:#ffd77a\">—— 未指揮武將・自治 ——</b></div>");return out}
 async function setAutoAll(on){if(!on){G.autoAll=false;facCities(0).forEach(c=>c.auto=false);render();toast("全部城市 自治 OFF");return}const sample=facCities(0)[0];if(!sample)return;const r=await autoConfig(sample);if(r==null||r=="off"){if(r=="off"){G.autoAll=false;facCities(0).forEach(c=>c.auto=false);render()}return}const cmd={...sample.autoCmd};G.autoAll=true;facCities(0).forEach(c=>{c.autoCmd={...cmd};c.auto=true});render();toast(`全部城市 自治 ON：${autoScopeTxt(sample)}`)}
@@ -1155,36 +1157,165 @@ function checkFactions(){G.factions.forEach((F,f)=>{if(F.alive&&!facCities(f).le
 // ④ 出征派統率最高者（最多5名、至少留1名守城，不帶兵者不出征），自備軍糧；NPC 不作弊，只靠決策變強
 const aiAtkPow=(tr,os,c)=>{const ts=os.filter(o=>TCAP[rk(o)]>0);const avgT=ts.length?ts.reduce((s,o)=>s+o.t,0)/ts.length:40;return tr*(1+c.train/200)*(.6+avgT/250)*.9};
 const aiDefPow=t=>{const ds=offsIn(t.id).filter(o=>o.f==t.f&&TCAP[rk(o)]>0);const mT=ds.length?Math.max(...ds.map(o=>o.t)):50;return t.troops*defMultOf(devEff(t,"def"))*(1+t.train/200)*(.6+mT/250)+ds.length*300};
-const aiThreat=(c,f,skip)=>Math.max(0,...adj(c.id).map(C).filter(e=>e.f!=f&&e.f>=0&&e!==skip).map(e=>aiAtkPow(e.troops*.75,offsIn(e.id,e.f),e)));
-function aiTurn(f,queue){const F=G.factions[f];if(!F.alive)return;const mine=facCities(f);syncPosts();
- for(const c of mine){const os=offsIn(c.id,f);if(os.length){if(c.shuai==null){const cand=[...os].sort((a,b)=>b.t-a.t)[0];if(cand)c.shuai=cand.id}if(c.shi==null){const cand=[...os].filter(o=>o.id!=c.shuai&&o.id!=c.bie).sort((a,b)=>b.z-a.z)[0];if(cand)c.shi=cand.id}if(c.bie==null){const cand=[...os].filter(o=>o.id!=c.shuai&&o.id!=c.shi).sort((a,b)=>b.p-a.p)[0];if(cand)c.bie=cand.id}}const front=adj(c.id).some(j=>C(j).f!=f);const thr=aiThreat(c,f);const myDef=aiDefPow(c);const needFood=foodUse(c)*9;
-  for(const o of [...os].sort((a,b)=>(b.z*2+b.t)-(a.z*2+a.t))){const B0=BUDGET[rk(o)];let k=null; /* 智將優先：便於科研 */
-   if((c.wound||0)>0&&o.z>=80){const cost=medCost(o,2);if(c.gold>=cost){c.gold-=cost;const heal=applyWoundHeal(c,medHealPrev(o,c,2));gainExp(o,XP.plot,o.z);logMsg(`${o.n} 於${c.n}神醫 ${heal}`);continue}}
-   if(c.loy<55&&c.gold>=B0)k="loy";
-   else if(gearCap(c)<c.troops*1.1+(front?1500:0)&&R()<.6){const sk=scarce(c),cc=craftCost(o,c),cf=craftFood(o,c,sk);if(c.gold<cc+100||(cf&&c.food<cf+needFood))continue;c.gold-=cc;if(cf)c.food-=cf;if(R()>=failP(o.z))c[sk]=(c[sk]|0)+craftPrev(o,c);gainExp(o,XP.dev,o.z);continue}
-   else if(R()<.35&&c.gold>=techCost(techLv(f,"步"),"步").g+80){const F=G.factions[f],t=["步","弓","騎"].filter(x=>techLv(f,x)<TECH_MAX&&techPostOK(c,x)&&o[techOffSk(x)]>=techOffNeed(c,x)).sort((a,b)=>techLv(f,a)-techLv(f,b))[0];if(t){const lv=techLv(f,t),k2=techCost(lv,t),sk=techOffSk(t);if(c.gold>=k2.g+80&&c.food>=k2.f+needFood*.5){c.gold-=k2.g;c.food-=k2.f;techAdd(F,t,techGain(o));gainExp(o,XP.dev,o[sk]);continue}}}
-   else if(front&&myDef<thr*1.3&&c.gold>=recCost(o)+150&&recCap(c)>0&&c.food>needFood){const got=Math.min(recPrev(o,c,3000),Math.max(0,gearCap(c)-c.troops));if(got>=1){c.gold-=recCost(o);c._rn+=got;c.pop-=got;c.train=Math.round((c.train*c.troops+20*got)/(c.troops+got));c.troops+=got;c.loy=Math.max(0,c.loy-Math.max(1,Math.round(got/250)));gainExp(o,Math.min(XP.recMax,XP.recBase+got/100),o.t);continue}}
-   if(!k&&front&&c.train<90){const tc=trainCost(o);if(c.gold>=tc.g+100&&c.food>=tc.f+needFood){c.gold-=tc.g;c.food-=tc.f;const old=c.train;c.train=Math.min(100,c.train+trainGain(o.w));gainExp(o,c.train>old?XP.train:XP.fail,o.w);continue}}
-   if(!k&&front&&o.t>=62&&(c.gold<400||c.food<needFood*1.5)&&R()<.32){const t=adj(c.id).map(C).filter(e=>e.f!=f&&e.f>=0&&(e.gold>100||e.food>500)).sort((a,b)=>(b.gold+b.food)-(a.gold+a.food))[0];if(t){const pp=plunderP(o,t);if(R()<pp){const sg=Math.min(t.gold,Math.min(220,Math.round(t.gold*(.08+.07*R()))));const sf=Math.min(t.food,Math.min(900,Math.round(t.food*(.08+.07*R()))));t.gold-=sg;t.food-=sf;c.gold+=sg;c.food+=sf;t.loy=Math.max(0,t.loy-ri(1,3));gainExp(o,XP.plot,o.t);if(t.f==0)logHit(`成功${Math.round(pp*100)}% ⚠️ ${fname(f)}軍 ${o.n} 掠奪我方${t.n}：金−${sg} 糧−${sf}・民忠動搖`)}else gainExp(o,XP.fail,o.t);continue}}
-   if(!k&&front&&o.z>=55&&R()<.28){const foes=adj(c.id).map(C).filter(e=>e.f!=f&&e.f>=0);const pool=foes.filter(e=>e.f==0).length&&R()<.75?foes.filter(e=>e.f==0):foes;if(pool.length){if(R()<.5){const marks=pool.flatMap(e=>offsIn(e.id).filter(x=>x.f==e.f&&!isLord(x)&&x.st=="serve")).sort((a,b)=>a.loy-b.loy||b.z-a.z);if(marks.length){const tg=marks[0];const cost=plotCost(o,tg.f);if(c.gold>=cost){c.gold-=cost;const pp=plotP(o,tg);if(R()<pp){const d=ri(6,16);tg.loy=Math.max(0,tg.loy-d);gainExp(o,XP.plot,o.z);if(tg.f==0)logHit(`成功${Math.round(pp*100)}% ⚠️ ${fname(f)}軍 ${o.n} 離間我方${tg.n}：忠誠−${d}（${tg.loy}）`)}else gainExp(o,XP.fail,o.z);continue}}}
-    const tg=pool.slice().sort((a,b)=>b.troops-a.troops||a.loy-b.loy)[0];const cost2=plotCost(o,tg.f);if(c.gold>=cost2){c.gold-=cost2;const sp=stirP(o,tg);if(R()<sp){const dl=ri(6,15);tg.loy=Math.max(0,tg.loy-dl);tg.troops=Math.round(tg.troops*.9);gainExp(o,XP.plot,o.z);if(tg.f==0)logHit(`成功${Math.round(sp*100)}% ⚠️ ${fname(f)}軍 ${o.n} 煽動我方${tg.n}：民忠−${dl}・兵力約九成`)}else gainExp(o,XP.fail,o.z);continue}}}
-   if(!k&&c.gold>=B0+60){k=c.food<needFood*2&&c.agri<devCap(c,"agri")?"agri":c.gold<500&&c.com<devCap(c,"com")?"com":front&&c.def<devCap(c,"def")&&myDef<thr*1.6?"def":(c.ind||0)<Math.min(c.agri,c.com)&&(c.ind||0)<devCap(c,"ind")&&R()<.5?"ind":c.agri<=c.com&&c.agri<devCap(c,"agri")?"agri":c.com<devCap(c,"com")?"com":c.def<devCap(c,"def")?"def":(c.ind||0)<devCap(c,"ind")?"ind":null}
-   if(k){const st=k=="loy"?o.m:k=="def"?o.w:isInd(k)?o.z:o.p;if(k!="loy"&&devNeedSk(c[k]|0)>st)continue;const cap=k=="loy"?100:999;c.gold-=B0;const g=Math.min(cap-c[k],devPrev(o,c,k));c[k]+=g;gainExp(o,k=="loy"?XP.loy:XP.dev,st)}
-   else{const old=c.train;c.train=Math.min(100,c.train+trainGain(o.w));gainExp(o,c.train>old?XP.train:XP.fail,o.w)}}
-  const fr=G.offs.find(x=>!x.dead&&x.c==c.id&&!x.fired&&(x.st=="free"||x.st=="hidden"));if(fr&&os.length&&R()<.12*fame(f)){fr.f=f;fr.st="serve";fr.loy=ri(70,90);recruitRank(fr)}}
- // 後勤：後方城把多餘資源送往最受威脅的己方鄰城
- for(const c of mine){if(adj(c.id).some(j=>C(j).f!=f))continue;const dst=adj(c.id).map(C).filter(d=>d.f==f&&adj(d.id).some(j=>C(j).f!=f)).sort((a,b)=>aiThreat(b,f)/Math.max(1,aiDefPow(b))-aiThreat(a,f)/Math.max(1,aiDefPow(a)))[0];if(!dst)continue;
-  const tr=Math.floor(Math.max(0,c.troops-2000)*.4);if(tr>0){const p=tr/Math.max(1,c.troops);c.troops-=tr;dst.troops+=tr;["arms","bows","horses"].forEach(g=>{const m=Math.floor((c[g]|0)*p);c[g]-=m;dst[g]=(dst[g]|0)+m})}const fd=Math.floor(Math.max(0,c.food-foodUse(c)*12)*.4);if(fd>0){c.food-=fd;dst.food+=fd}const gd=Math.floor(Math.max(0,c.gold-500)*.3);if(gd>0){c.gold-=gd;dst.gold+=gd}
-  const os=offsIn(c.id,f);if(os.length>2&&offsIn(dst.id,f).length<3){const mv=[...os].sort((a,b)=>b.t-a.t).find(o=>!isLord(o)&&!schPinned(o)&&TCAP[rk(o)]>0);if(mv)mv.c=dst.id}}
- // 出征（更具攻擊性：勝算門檻低、出手機率高、每旬最多2波）
- let wars=0;if(G.month+G.year*12>(G.scen||190)*12+1)for(const c of facCities(f)){if(wars>=2)break;const os=offsIn(c.id,f).filter(o=>TCAP[rk(o)]>0);if(!os.length||R()>.22)continue;
-  const pool=[...os].sort((a,b)=>b.t-a.t);const att=pool.slice(0,Math.min(5,Math.max(1,offsIn(c.id,f).length-1)));const capS=att.reduce((s,o)=>s+TCAP[rk(o)],0);const tr=Math.min(Math.floor(c.troops*.75),capS);if(tr<1000)continue;
-  const food=Math.ceil(tr/5);if(c.food-food<foodUse(c)*4)continue;const ap=aiAtkPow(tr,att,c);
-  const cand=adj(c.id).map(C).filter(t=>t.f!=f).map(t=>{const ratio=ap/Math.max(1,aiDefPow(t));const iso=adj(t.id).filter(j=>C(j).f==t.f).length==0?.25:0;return{t,ratio,sc:ratio+(t.f==0?.5:0)+iso+t.pop/1e6}}).filter(x=>x.ratio>=1.15).sort((a,b)=>b.sc-a.sc);
-  const pick0=cand[0];if(!pick0)continue;const tg=pick0.t;if((c.troops-tr)*(1+c.train/200)*defMultOf(devEff(c,"def"))<aiThreat(c,f,tg)*.35)continue;
-  c.troops-=tr;c.food-=food;wars++;if(tg.f==0&&offsIn(tg.id,0).length)queue.push({f,from:c,to:tg,att,tr,food});else war(f,c,tg,att,tr,false,undefined,undefined,food)}
- // empty cities get an officer
- facCities(f).forEach(c=>{if(!offsIn(c.id,f).length){const src=facCities(f).find(s=>offsIn(s.id,f).length>2&&adj(s.id).includes(c.id));if(src)offsIn(src.id,f)[1].c=c.id}})}
+const aiThreat=(c,f,skip)=>Math.max(0,...adj(c.id).map(C).filter(e=>e.f!=f&&e.f>=0&&e!==skip).map(e=>aiAtkPow(e.troops*.8,offsIn(e.id,e.f),e)));
+const aiFoodSustain=c=>{const ann=foodInc(c);const cur=c.food||0;return Math.min(24000,Math.max(3500,Math.round(Math.max(ann/36,cur/15)*55)))};
+function aiBfsDist(mine,seeds){const dist=new Map();const q=[];seeds.forEach(c=>{dist.set(c.id,0);q.push(c.id)});const mineSet=new Set(mine.map(c=>c.id));while(q.length){const u=q.shift(),d=dist.get(u);for(const v of adj(u))if(mineSet.has(v)&&!dist.has(v)){dist.set(v,d+1);q.push(v)}}return dist}
+function aiTurn(f,queue){const F=G.factions[f];if(!F.alive)return;const mine=facCities(f);if(!mine.length)return;syncPosts();
+ const st=G._aiStats||(G._aiStats={reinforceTroops:0,reinforceOffs:0,recruit:0,craft:0,tech:0,heal:0,hire:0});
+ const pCities=facCities(0).length,pStrong=pCities>=3||facPower(0)>=Math.max(...G.factions.filter((x,i)=>i>0&&x.alive).map((x,i)=>facPower(G.factions.indexOf(x))),1);
+ const frontCities=mine.filter(c=>adj(c.id).some(j=>C(j).f!=f));
+ const pFrontCities=mine.filter(c=>adj(c.id).some(j=>C(j).f==0));
+ const dFront=aiBfsDist(mine,frontCities),dPlayer=pFrontCities.length?aiBfsDist(mine,pFrontCities):null;
+ // 1. 內政・造裝備・徵兵・訓練・科研・療傷・計略・登用
+ for(const c of mine){
+  const os=offsIn(c.id,f);
+  if(os.length){
+   const bT=[...os].sort((a,b)=>b.t-a.t)[0];if(bT&&(c.shuai==null||O(c.shuai)?.t<bT.t-8))c.shuai=bT.id;
+   const bZ=[...os].filter(o=>o.id!=c.shuai&&o.id!=c.bie).sort((a,b)=>b.z-a.z)[0];if(bZ&&(c.shi==null||O(c.shi)?.z<bZ.z-8))c.shi=bZ.id;
+   const bP=[...os].filter(o=>o.id!=c.shuai&&o.id!=c.shi).sort((a,b)=>b.p-a.p)[0];if(bP&&(c.bie==null||O(c.bie)?.p<bP.p-8))c.bie=bP.id;
+  }
+  const front=adj(c.id).some(j=>C(j).f!=f),adjP=adj(c.id).some(j=>C(j).f==0);
+  const thr=aiThreat(c,f),needFood=foodUse(c)*8,sustain=aiFoodSustain(c);
+  const popLim=Math.max(3000,Math.floor((c.pop||0)*.08));
+  const tgtTr=Math.min(popLim,adjP?Math.max(10000,Math.round(sustain*.95)):front?Math.max(7000,Math.round(sustain*.82)):Math.max(4000,Math.round(sustain*.55)));
+  let cityPlots=0;
+  for(const o of [...os].sort((a,b)=>(b.t+b.z)-(a.t+a.z))){
+   const B0=BUDGET[rk(o)],myDef=aiDefPow(c);let k=null;
+   // 療傷：智≥80用神醫，智≥50用療傷
+   if((c.wound||0)>=(front?150:400)&&o.z>=50){const lv=o.z>=80?2:1,cost=medCost(o,lv);if(c.gold>=cost){c.gold-=cost;const heal=applyWoundHeal(c,medHealPrev(o,c,lv));gainExp(o,XP.plot,o.z);st.heal++;if(lv==2)logMsg(`${o.n} 於${c.n}神醫 ${heal}`);continue}}
+   // 民忠過低優先安撫（暴動風險或徵兵前維持民心）
+   if(c.loy<(front?58:52)&&c.gold>=B0){k="loy"}
+   // 有裝備餘量時優先徵兵至目標兵力（避免先囤裝備反被損耗）
+   else if(c.troops<tgtTr&&c.loy>=46&&c.gold>=recCost(o)+80&&recCap(c)>0&&c.food>needFood&&gearCap(c)>=c.troops+200){
+    const want=Math.min(3000,tgtTr-c.troops);
+    const got=Math.min(recPrev(o,c,want),Math.max(0,gearCap(c)-c.troops));
+    if(got>=120){c.gold-=recCost(o);c._rn+=got;c.pop-=got;c.train=Math.round((c.train*c.troops+20*got)/(c.troops+got));c.troops+=got;c.loy=Math.max(0,c.loy-Math.max(1,Math.round(got/250)));gainExp(o,Math.min(XP.recMax,XP.recBase+got/100),o.t);st.recruit++;continue}
+   }
+   // 裝備不足以繼續擴軍時即造最缺裝備（保留適度裕度即可，不浪費過量囤積）
+   else if(c.troops<tgtTr&&gearCap(c)<Math.min(tgtTr,c.troops+1800)&&c.gold>=craftCost(o,c)+80&&(!craftFood(o,c,scarce(c))||c.food>=craftFood(o,c,scarce(c))+needFood)){
+    const sk=scarce(c),cc=craftCost(o,c),cf=craftFood(o,c,sk);
+    c.gold-=cc;if(cf)c.food-=cf;if(R()>=failP(o.z))c[sk]=(c[sk]|0)+craftPrev(o,c);gainExp(o,XP.dev,o.z);st.craft++;continue
+   }
+   // 前線低訓練度優先訓練至 92
+   if(!k&&front&&c.troops>=1000&&c.train<92){const tc=trainCost(o);if(c.gold>=tc.g+80&&c.food>=tc.f+needFood){c.gold-=tc.g;c.food-=tc.f;const old=c.train;c.train=Math.min(100,c.train+trainGain(o.w));gainExp(o,c.train>old?XP.train:XP.fail,o.w);continue}}
+   // 科研：積極升級三兵種（尤其是後方與智將）
+   if(!k&&R()<(front?.38:.55)){
+    const t=["步","弓","騎"].filter(x=>techLv(f,x)<TECH_MAX&&techPostOK(c,x)&&o[techOffSk(x)]>=techOffNeed(c,x)).sort((a,b)=>techLv(f,a)-techLv(f,b))[0];
+    if(t){const lv=techLv(f,t),k2=techCost(lv,t),sk=techOffSk(t);if(c.gold>=k2.g+80&&c.food>=k2.f+needFood*.6){c.gold-=k2.g;c.food-=k2.f;techAdd(F,t,techGain(o));gainExp(o,XP.dev,o[sk]);st.tech++;continue}}
+   }
+   // 計略：前線針對玩家或強敵施展掠奪／離間／煽動
+   if(!k&&front&&o.t>=62&&(c.gold<450||c.food<needFood*1.6)&&R()<.35){
+    const foes=adj(c.id).map(C).filter(e=>e.f!=f&&e.f>=0&&(e.gold>100||e.food>500));
+    const t=(foes.filter(e=>e.f==0).length&&(pStrong||R()<.8)?foes.filter(e=>e.f==0):foes).sort((a,b)=>(b.gold+b.food)-(a.gold+a.food))[0];
+    if(t){const pp=plunderP(o,t);if(R()<pp){const sg=Math.min(t.gold,Math.min(220,Math.round(t.gold*(.08+.07*R()))));const sf=Math.min(t.food,Math.min(900,Math.round(t.food*(.08+.07*R()))));t.gold-=sg;t.food-=sf;c.gold+=sg;c.food+=sf;t.loy=Math.max(0,t.loy-ri(1,3));gainExp(o,XP.plot,o.t);if(t.f==0)logHit(`成功${Math.round(pp*100)}% ⚠️ ${fname(f)}軍 ${o.n} 掠奪我方${t.n}：金−${sg} 糧−${sf}・民忠動搖`)}else gainExp(o,XP.fail,o.t);continue}
+   }
+   if(!k&&front&&cityPlots<1&&o.z>=62&&R()<(adjP?(pStrong?.14:.11):.10)){cityPlots++;
+    const foes=adj(c.id).map(C).filter(e=>e.f!=f&&e.f>=0);
+    const pool=foes.filter(e=>e.f==0).length&&(pStrong||R()<.85)?foes.filter(e=>e.f==0):foes;
+    if(pool.length){
+     if(R()<.45){
+      const marks=pool.flatMap(e=>offsIn(e.id).filter(x=>x.f==e.f&&!isLord(x)&&x.st=="serve")).sort((a,b)=>a.loy-b.loy||b.t-a.t);
+      if(marks.length){const tg=marks[0],cost=plotCost(o,tg.f);if(c.gold>=cost){c.gold-=cost;const pp=plotP(o,tg);if(R()<pp){const d=ri(6,16);tg.loy=Math.max(0,tg.loy-d);gainExp(o,XP.plot,o.z);if(tg.f==0)logHit(`成功${Math.round(pp*100)}% ⚠️ ${fname(f)}軍 ${o.n} 離間我方${tg.n}：忠誠−${d}（${tg.loy}）`)}else gainExp(o,XP.fail,o.z);continue}}
+     }
+     const tg=pool.slice().sort((a,b)=>b.troops-a.troops||a.loy-b.loy)[0],cost2=plotCost(o,tg.f);
+     if(c.gold>=cost2){c.gold-=cost2;const sp=stirP(o,tg);if(R()<sp){const dl=ri(6,15);tg.loy=Math.max(0,tg.loy-dl);tg.troops=Math.round(tg.troops*.9);gainExp(o,XP.plot,o.z);if(tg.f==0)logHit(`成功${Math.round(sp*100)}% ⚠️ ${fname(f)}軍 ${o.n} 煽動我方${tg.n}：民忠−${dl}・兵力約九成`)}else gainExp(o,XP.fail,o.z);continue}
+    }
+   }
+   // 內政開發（農商工防）
+   if(!k&&c.gold>=B0+50){k=c.food<needFood*2.2&&c.agri<devCap(c,"agri")?"agri":c.gold<600&&c.com<devCap(c,"com")?"com":front&&c.def<devCap(c,"def")&&(myDef<thr*1.8||adjP)?"def":(c.ind||0)<Math.min(c.agri,c.com)&&(c.ind||0)<devCap(c,"ind")&&R()<.55?"ind":c.agri<=c.com&&c.agri<devCap(c,"agri")?"agri":c.com<devCap(c,"com")?"com":c.def<devCap(c,"def")?"def":(c.ind||0)<devCap(c,"ind")?"ind":null}
+   if(k){const st2=k=="loy"?o.m:k=="def"?o.w:isInd(k)?o.z:o.p;if(k!="loy"&&devNeedSk(c[k]|0)>st2)continue;const cap=k=="loy"?100:999;c.gold-=B0;const g=Math.min(cap-c[k],devPrev(o,c,k));c[k]+=g;gainExp(o,k=="loy"?XP.loy:XP.dev,st2)}
+   else if(c.troops>0&&c.train<100){const old=c.train;c.train=Math.min(100,c.train+trainGain(o.w));gainExp(o,c.train>old?XP.train:XP.fail,o.w)}
+  }
+  // 登用在野／未發現武將（以最高魅力將執行，提高補員效率）
+  if(os.length){
+   const fr=G.offs.find(x=>!x.dead&&x.c==c.id&&!x.fired&&(x.st=="free"||x.st=="hidden"));
+   if(fr){const bestM=[...os].sort((a,b)=>b.m-a.m)[0];const pHire=Math.min(.75,cl(.22+bestM.m/260,.18,.62)*fame(f));if(R()<pHire){fr.f=f;fr.st="serve";fr.loy=ri(72,92);recruitRank(fr);st.hire++}}
+  }
+ }
+ // 2. 多跳後勤與前線聯防：深後方逐跳輸兵糧金將至前線（優先對玩家前線），安全前線支援危急前線
+ const moveRes=(src,dst,keepTr,frac)=>{
+  const tr=Math.floor(Math.max(0,src.troops-keepTr)*frac);
+  if(tr>=300){const p=tr/Math.max(1,src.troops);src.troops-=tr;dst.troops+=tr;dst.train=Math.round((dst.train*(dst.troops-tr)+src.train*tr)/Math.max(1,dst.troops));["arms","bows","horses"].forEach(g=>{const m=Math.floor((src[g]|0)*p);src[g]-=m;dst[g]=(dst[g]|0)+m});st.reinforceTroops+=tr}
+  const fd=Math.floor(Math.max(0,src.food-foodUse(src)*10)*frac);if(fd>=400){src.food-=fd;dst.food+=fd}
+  const gd=Math.floor(Math.max(0,src.gold-450)*Math.min(.5,frac));if(gd>=150){src.gold-=gd;dst.gold+=gd}
+ };
+ // 2a. 後方（不限1跳）沿最短路徑向前線輸送兵糧金與主戰武將
+ for(const c of mine){
+  const dc=dFront.get(c.id);if(!dc||dc<=0)continue;
+  const nbs=adj(c.id).map(C).filter(d=>d.f==f&&(dFront.get(d.id)??99)<dc);
+  if(!nbs.length)continue;
+  nbs.sort((a,b)=>{
+   const pa=dPlayer?(dPlayer.get(a.id)??99):99,pb=dPlayer?(dPlayer.get(b.id)??99):99;
+   if(pStrong&&pa!==pb)return pa-pb;
+   const ua=aiThreat(a,f)/Math.max(1,aiDefPow(a))+(adj(a.id).some(j=>C(j).f==0)?.8:0);
+   const ub=aiThreat(b,f)/Math.max(1,aiDefPow(b))+(adj(b.id).some(j=>C(j).f==0)?.8:0);
+   return ub-ua;
+  });
+  const dst=nbs[0];
+  moveRes(c,dst,1200,.6);
+  const os=offsIn(c.id,f).filter(o=>!schPinned(o));
+  if(os.length>1){
+   const dstCnt=offsIn(dst.id,f).length;
+   const need=(dFront.get(dst.id)==0?(adj(dst.id).some(j=>C(j).f==0)?7:5):4)-dstCnt;
+   if(need>0){
+    const cands=[...os].filter(o=>TCAP[rk(o)]>0).sort((a,b)=>(b.t*1.2+b.w)-(a.t*1.2+a.w));
+    let moved=0;
+    for(const mv of cands){if(moved>=Math.min(2,need)||offsIn(c.id,f).length<=1)break;mv.c=dst.id;moved++;st.reinforceOffs++}
+   }
+  }
+ }
+ // 2b. 安全前線支援危急前線（特別是面對玩家的前線）
+ for(const c of frontCities){
+  const myDef=aiDefPow(c),myThr=aiThreat(c,f);
+  if(c.troops<4500||myDef<myThr*1.5)continue;
+  const needy=adj(c.id).map(C).filter(d=>d.f==f&&adj(d.id).some(j=>C(j).f!=f)&&(aiDefPow(d)<aiThreat(d,f)*1.35||(adj(d.id).some(j=>C(j).f==0)&&d.troops<5500))).sort((a,b)=>(adj(b.id).some(j=>C(j).f==0)?1:0)-(adj(a.id).some(j=>C(j).f==0)?1:0)||(aiThreat(b,f)/Math.max(1,aiDefPow(b))-aiThreat(a,f)/Math.max(1,aiDefPow(a))))[0];
+  if(!needy)continue;
+  moveRes(c,needy,Math.max(3000,Math.round(myThr*.8)),.45);
+  const os=offsIn(c.id,f).filter(o=>!schPinned(o)&&TCAP[rk(o)]>0);
+  if(os.length>3&&offsIn(needy.id,f).length<5){
+   const mv=[...os].sort((a,b)=>(b.t*1.2+b.w)-(a.t*1.2+a.w)).find(o=>!isLord(o));
+   if(mv){mv.c=needy.id;st.reinforceOffs++}
+  }
+ }
+ // 3. 出征與反擊：不隨機跳過、優先反擊虛弱／剛佔領的玩家城，並集中優勢兵力精銳將領
+ let wars=0,warsOnP=0;
+ if(G.month+G.year*12>(G.scen||190)*12+1){
+  const atkOrder=[...frontCities].sort((a,b)=>(adj(b.id).some(j=>C(j).f==0)?1:0)-(adj(a.id).some(j=>C(j).f==0)?1:0)||b.troops-a.troops);
+  for(const c of atkOrder){
+   if(wars>=3)break;
+   const os=offsIn(c.id,f).filter(o=>TCAP[rk(o)]>0);if(!os.length)continue;
+   const pool=[...os].sort((a,b)=>(b.t*1.2+b.w*.8+TCAP[rk(b)]/400)-(a.t*1.2+a.w*.8+TCAP[rk(a)]/400));
+   const keep1=offsIn(c.id,f).length>1?1:0;
+   const att=pool.slice(0,Math.min(6,Math.max(1,pool.length-keep1)));
+   const capS=att.reduce((s,o)=>s+TCAP[rk(o)],0);
+   const tr=Math.min(Math.floor(c.troops*.8),capS,Math.max(1500,gearCap(c)));
+   if(tr<1200)continue;
+   const food=Math.ceil(tr/5);if(c.food-food<foodUse(c)*3)continue;
+   const ap=aiAtkPow(tr,att,c);
+   const cand=adj(c.id).map(C).filter(t=>t.f!=f).map(t=>{
+    const dp=Math.max(1,aiDefPow(t)),ratio=ap/dp;
+    const weak=(t.troops<2500||t.loy<65||t.def<350);
+    const needR=t.f<0?1.05:t.f==0?(weak?1.05:(pStrong?1.08:1.12)):1.18;
+    const iso=adj(t.id).filter(j=>C(j).f==t.f).length==0?.3:0;
+    const pBon=t.f==0?(pStrong?.95:.55)+(weak?.45:0):0;
+    return{t,ratio,needR,sc:ratio+pBon+iso+t.pop/1e6};
+   }).filter(x=>x.ratio>=x.needR&&(x.t.f!=0||warsOnP<2)).sort((a,b)=>b.sc-a.sc);
+   const pick0=cand[0];if(!pick0)continue;
+   const tg=pick0.t;
+   // 出擊判定：對虛弱玩家城或大勝算（>=1.35）必打；其餘仍高機率出兵
+   if(pick0.ratio<1.35&&!(tg.f==0&&(tg.troops<2500||tg.loy<65))&&R()>.65)continue;
+   // 檢查留守兵力是否足以應付「其他」鄰敵威脅
+   const remDef=(c.troops-tr)*(1+c.train/200)*defMultOf(devEff(c,"def"));
+   const othThr=aiThreat(c,f,tg);
+   if(othThr>0&&remDef<othThr*(tg.f==0&&pick0.ratio>=1.3?.22:.32))continue;
+   c.troops-=tr;c.food-=food;wars++;if(tg.f==0)warsOnP++;
+   if(tg.f==0&&offsIn(tg.id,0).length)queue.push({f,from:c,to:tg,att,tr,food});
+   else war(f,c,tg,att,tr,false,undefined,undefined,food);
+  }
+ }
+ // 4. 空城補將（從鄰近武將充足之城調派）
+ facCities(f).forEach(c=>{if(!offsIn(c.id,f).length){const src=facCities(f).filter(s=>offsIn(s.id,f).length>1&&adj(s.id).includes(c.id)).sort((a,b)=>offsIn(b.id,f).length-offsIn(a.id,f).length)[0];if(src){const mv=offsIn(src.id,f).find(o=>!isLord(o)&&!schPinned(o))||offsIn(src.id,f)[1];if(mv)mv.c=c.id}}});
+}
 // ---------- 爵位・名聲 ----------
 // 封號格式：伯＝三字＋伯（都鄉亭伯）、侯＝二字＋侯（武平侯）、公＝一字＋公（魏公）、王＝一字＋王（漢王）。
 // 四階爵位：伯(15名：縣伯5・鄉伯5・亭伯5)；開局全員「無爵」(名聲0.95)，綜合實力≥920且名聲≥132方可受封伯，先到先得・侯(7名)・公(5名)・王(3名)，統一天下為皇帝。每個封號獨一無二，名單由尊至卑排列。
@@ -1252,7 +1383,7 @@ async function endTurn(){if(ending)return;ending=true;$("#bEnd").disabled=true;t
   if(newM&&G.month==7){const g=foodInc(c);c.food+=g;if(c.f==0)rep.push(`${c.n} 糧+${g}`)}
   c.food-=foodUse(c); /* 每旬耗糧＝(兵+傷×0.5+馬×2)/180×2.6 */if(c.food<0){c.food=0;c.troops=Math.floor(c.troops*.9);if(c.f==0)rep.push(`${c.n} 缺糧，士兵逃亡！`)}
   if(c.f>=0&&c.loy<100&&R()<.1)c.loy++});
- schoolTick(rep);gearDecayTick(rep);if(newM){payroll(rep);syncOffices();G.factions.forEach((F,f)=>{if(f>0&&F.alive)autoAppointOffices(f,{mode:"fill"})})}woundNeglectTick();riotTick(rep);popTick(rep);gatherFree(rep);{const pl=promoList();if(pl.length){rep.push("📜 可晉升（至「人事」批准）：");pl.forEach(o=>rep.push(`　${o.n} → ${RANKS[Math.min(9,rk(o)+1)]||"?"}`))}}G.offs.forEach(o=>{o.done=false;if(o.st=="serve"&&o.f>=0&&!isLord(o)&&o.loy<(o.f==0?25:35)&&R()<.1/3){if(o.f==0)rep.push(`⚠️ ${o.n} 不滿待遇，出奔下野`);revokeItem(o,true);o.f=-1;o.st="free";logMsg(`${o.n} 出奔下野`)}});schClean();schBusy();devJobsTick(rep);techJobsTick(rep);awardJobsTick(rep);
+ schoolTick(rep);gearDecayTick(rep);if(newM){payroll(rep);syncOffices();G.factions.forEach((F,f)=>{if(f>0&&F.alive)autoAppointOffices(f,{mode:"reopt"})})}woundNeglectTick();riotTick(rep);popTick(rep);gatherFree(rep);{const pl=promoList();if(pl.length){rep.push("📜 可晉升（至「人事」批准）：");pl.forEach(o=>rep.push(`　${o.n} → ${RANKS[Math.min(9,rk(o)+1)]||"?"}`))}}G.offs.forEach(o=>{o.done=false;if(o.st=="serve"&&o.f>=0&&!isLord(o)&&o.loy<(o.f==0?25:35)&&R()<.1/3){if(o.f==0)rep.push(`⚠️ ${o.n} 不滿待遇，出奔下野`);revokeItem(o,true);o.f=-1;o.st="free";logMsg(`${o.n} 出奔下野`)}});schClean();schBusy();devJobsTick(rep);techJobsTick(rep);awardJobsTick(rep);
  checkFactions();await titleTick();save("auto");render();
  if(!facCities(0).length){await modal("遊戲結束",`${fname(0)}軍已無城池……天下大勢已去。`,[{t:"回到標題",v:1}]);location.reload();return}
  if(facCities(0).length==G.cities.length){if(G.uniTurn==null){G.uniTurn=G.year*36+(G.month-1)*3+(G.xun||0);G.uniYear=G.year}if(!G.unifiedAck){const _u=await modal("天下統一！",`${G.year}年，${fname(0)}終於一統天下，開創太平盛世！<br>是否結束遊戲？`,[{t:"繼續",v:0},{t:"結束",v:1,cls:"pri"}]);if(_u){await showVictory(true);return}G.unifiedAck=true;save("auto");render()}}else if(G.unifiedAck){G.unifiedAck=false;G.uniTurn=null;G.uniYear=null;render()}
