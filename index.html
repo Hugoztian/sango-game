@@ -777,7 +777,7 @@ const ageOn=(y,m,d,by,bm,bd)=>y-by-(m<bm||(m===bm&&d<bd)?1:0);
 const curDay=()=>(G.xun||0)*10+5;
 function officerBioText(o){
  const ch=(G&&G.children||[]).find(x=>x.n===o.n);
- if(ch){const bd=`${ch.bd[0]}年${ch.bd[1]}月${ch.bd[2]}日`;const age=ageOn(G.year,G.month,curDay(),...ch.bd);return `【生辰】${bd}（現年${age}歲，實歲）<br>【父母】父：${ch.father}　母：${ch.mother}<br>【賜名】${ch.namedDate||bd} 賜名「${ch.n}」<br><br>${OFF_BIO[o.n]||""}`;}
+ if(ch){const bd=`${ch.bd[0]}年${ch.bd[1]}月${ch.bd[2]}日`;const age=ageOn(G.year,G.month,curDay(),...ch.bd);return `【身分】${ch.father}${sonLabel(ch)}，母${ch.mother}<br>【生辰】${bd}（現年${age}歲，實歲）<br>【賜名】${ch.namedDate||bd} 賜名「${ch.n}」<br><br>${OFF_BIO[o.n]||""}`;}
  if(o.n==="田志凌"){const age=ageOn(G.year,G.month,curDay(),...LORD_BD);return `【生辰】${LORD_BD[0]}年${LORD_BD[1]}月${LORD_BD[2]}日（現年${age}歲，實歲）<br><br>${OFF_BIO[o.n]}`;}
  return OFF_BIO[o.n]||"史料闕如。";
 }
@@ -1463,7 +1463,7 @@ async function haremNamingModal(w,autoPick){
   chosen=rem[ri(0,rem.length-1)];
  }else{
   const box=document.createElement("div");
-  box.innerHTML='<div class="harem-hdr">🎉 喜訊！'+consortTitle(w)+' <b>'+w.n+'</b> 為 '+myLord().n+' 誕下一名麟兒！<br>請從田氏子嗣名錄中賜名（尚餘 '+rem.length+' 名）：</div><div id="nmList" style="max-height:48vh;overflow-y:auto"></div>';
+  box.innerHTML='<div class="harem-hdr">🎉 喜訊！'+consortTitle(w)+' <b>'+w.n+'</b> 為 '+myLord().n+' 誕下<b>'+nextSonLabel(w)+'</b>！<br>請從田氏子嗣名錄中賜名（尚餘 '+rem.length+' 名）：</div><div id="nmList" style="max-height:48vh;overflow-y:auto"></div>';
   const list=box.querySelector("#nmList");
   rem.forEach(s=>{
    const d=document.createElement("div");
@@ -1477,7 +1477,7 @@ async function haremNamingModal(w,autoPick){
  }
  const dc=curDateCode(),bd=[G.year,G.month,curDay()],nd=fmtDC(dc),bX=nowXun();
  const cX=(w.preg&&w.preg.cX!=null)?w.preg.cX:(w.preg&&w.preg.logIdx!=null&&w.slog&&w.slog[w.preg.logIdx]?slogXun(w.slog[w.preg.logIdx]):null);
- const ch={n:chosen[0],zb:chosen[1],father:myLord()?myLord().n:"田志凌",mother:w.n,bd,namedDate:nd,cX,bX,stats:[chosen[2],chosen[3],chosen[4],chosen[5],chosen[6]],trait:chosen[7],debuted:false};
+ const ch={n:chosen[0],zb:chosen[1],father:myLord()?myLord().n:"田志凌",mother:w.n,di:w.slot===0,bd,namedDate:nd,cX,bX,stats:[chosen[2],chosen[3],chosen[4],chosen[5],chosen[6]],trait:chosen[7],debuted:false};
  G.children=G.children||[];G.children.push(ch);
  w.blg=w.blg||[];w.blg.push([dc,ch.n,cX,bX]);
  if(w.preg&&w.preg.logIdx!=null&&w.slog&&w.slog[w.preg.logIdx]){
@@ -1488,7 +1488,7 @@ async function haremNamingModal(w,autoPick){
  const H=haremState();
  H.lastBirth={m:w.n,son:ch.n,x:nowXun()};
  if(H.autoRank)haremAutoRank(true);
- logMsg(w.n+" 誕下一子，賜名「"+ch.n+"」");
+ logMsg(w.n+" 誕下"+sonLabel(ch)+"，賜名「"+ch.n+"」");
  return ch;
 }
 function haremDebutChild(ch,rep){
@@ -1542,7 +1542,7 @@ async function haremAdvanceTick(rep){
   if(w.preg&&nx>=w.preg.bX){
    if(unusedTianSons().length>0){
     const ch=await haremNamingModal(w,false);
-    if(ch)rep.push("👶 "+consortTitle(w)+" "+w.n+" 誕下麟兒，賜名「"+ch.n+"」（"+ch.zb+"字輩）！");
+    if(ch)rep.push("👶 "+consortTitle(w)+" "+w.n+" 誕下"+sonLabel(ch)+"，賜名「"+ch.n+"」（"+ch.zb+"字輩）！");
    }else{
     w.preg=null;w.recUntil=nx+9;
    }
@@ -1568,6 +1568,73 @@ function fmtXun(x){
  return y+"年"+HG_SEASONS[s]+HG_COLS[col]+"（"+(m0+1)+"月"+["上旬","中旬","下旬"][rem%3]+"）";
 }
 const sonTitle=()=>{const t=ttier(0);return t>=4?"皇子":t===3?"王子":"公子"};
+function zhOrd(n){
+ if(n===1)return"長";if(n===2)return"次";
+ const D=["","一","二","三","四","五","六","七","八","九"];
+ if(n<10)return D[n];
+ if(n===10)return"十";
+ if(n<20)return"十"+D[n-10];
+ const t=(n/10)|0,u=n%10;
+ return D[t]+"十"+(u?D[u]:"");
+}
+function isChildDi(ch){
+ if(!ch)return false;
+ if(typeof ch.di==="boolean")return ch.di;
+ const H=haremState();
+ const w=(H.w||[]).find(x=>x.n===ch.mother);
+ if(!w)return false;
+ if(w.tlog&&w.tlog[0]&&String(w.tlog[0][3]||"").includes("迎娶"))return true;
+ return w.slot===0;
+}
+function childBirthCmp(a,b){
+ const da=a.bd?bdCode(a.bd):0,db=b.bd?bdCode(b.bd):0;
+ if(da!==db)return da-db;
+ const xa=a.bX!=null?a.bX:1e9,xb=b.bX!=null?b.bX:1e9;
+ if(xa!==xb)return xa-xb;
+ const all=G.children||[];
+ return all.indexOf(a)-all.indexOf(b);
+}
+function childSort(list){
+ return(list||[]).slice().sort((a,b)=>{
+  const da=isChildDi(a)?0:1,db=isChildDi(b)?0:1;
+  return da!==db?da-db:childBirthCmp(a,b);
+ });
+}
+function childOrd(ch){
+ const di=isChildDi(ch);
+ const same=(G.children||[]).filter(x=>isChildDi(x)===di).sort(childBirthCmp);
+ const i=same.indexOf(ch);
+ return i>=0?i+1:same.length+1;
+}
+function sonBaseLabelFor(di,ord){
+ const ds=di?"嫡":"庶",o=zhOrd(ord),t=ttier(0);
+ if(t>=4)return ds+"皇"+o+"子";
+ if(t===3)return ds+"王"+o+"子";
+ return ds+o+"公子";
+}
+function heirTitleFor(di,ord){
+ if(!di||ord!==1)return"";
+ const t=ttier(0);
+ if(t>=4)return"皇太子";
+ if(t>=0)return"世子";
+ return"";
+}
+function heirTitle(ch){return heirTitleFor(isChildDi(ch),childOrd(ch))}
+function sonLabel(ch){
+ const di=isChildDi(ch),ord=childOrd(ch),base=sonBaseLabelFor(di,ord),ht=heirTitleFor(di,ord);
+ return ht?ht+"（"+base+"）":base;
+}
+function sonShort(ch){
+ const ht=heirTitle(ch);
+ if(ht)return ht;
+ return(isChildDi(ch)?"嫡":"庶")+zhOrd(childOrd(ch));
+}
+function nextSonLabel(w){
+ const di=!!(w&&w.slot===0);
+ const ord=(G.children||[]).filter(x=>isChildDi(x)===di).length+1;
+ const base=sonBaseLabelFor(di,ord),ht=heirTitleFor(di,ord);
+ return ht?ht+"（"+base+"）":base;
+}
 function dcToYS(dc){
  const y=(dc/10000)|0,m=Math.max(1,Math.min(12,((dc%10000)/100)|0));
  return y*4+(((m-1)/3)|0);
@@ -1687,8 +1754,9 @@ async function haremBioView(w){
    if(se)cX=slogXun(se);
   }
   const bX=sBX!=null?sBX:(ch&&ch.bX!=null?ch.bX:(dc?slogXun([dc]):null));
-  if(cX!=null&&bX!=null)return "<div>"+fmtXun(cX)+"侍寢而有孕，"+fmtXun(bX)+"誕下"+st+"<b>"+sn+"</b></div>";
-  if(bX!=null)return "<div>"+fmtXun(bX)+"誕下"+st+"<b>"+sn+"</b></div>";
+  const lbl=ch?sonLabel(ch):st;
+  if(cX!=null&&bX!=null)return "<div>"+fmtXun(cX)+"侍寢而有孕，"+fmtXun(bX)+"誕下"+lbl+"<b>"+sn+"</b></div>";
+  if(bX!=null)return "<div>"+fmtXun(bX)+"誕下"+lbl+"<b>"+sn+"</b></div>";
   return "<div>"+fmtDC(dc)+"生子，賜名<b>"+sn+"</b></div>";
  });
  if(w.preg&&w.preg.known){
@@ -1752,16 +1820,16 @@ async function childDetailView(ch){
  const age=ageOn(G.year,G.month,curDay(),...ch.bd);
  const [t,w,z,p,m]=ch.stats;
  const html='<div style="line-height:1.65;font-size:14px">'
-  +'<div><span class="harem-badge">'+ch.zb+'字輩</span><b>'+ch.n+'</b>　'+(ch.debuted?'<b style="color:#8f8">已出仕</b>':'<span style="color:#ffd77a">未出仕（年滿十六出仕）</span>')+'</div>'
+  +'<div><span class="harem-badge">'+sonLabel(ch)+'</span><span class="harem-badge">'+ch.zb+'字輩</span><b>'+ch.n+'</b>　'+(ch.debuted?'<b style="color:#8f8">已出仕</b>':'<span style="color:#ffd77a">未出仕（年滿十六出仕）</span>')+'</div>'
+  +'<div>【身分】'+ch.father+sonLabel(ch)+'，母'+ch.mother+'</div>'
   +'<div>【生辰】'+ch.bd[0]+'年'+ch.bd[1]+'月'+ch.bd[2]+'日（現年'+age+'歲，實歲）</div>'
-  +'<div>【父母】父：'+ch.father+'　母：'+ch.mother+'</div>'
   +'<div>【天賦預估】統 <b>'+t+'</b>　武 <b>'+w+'</b>　智 <b>'+z+'</b>　政 <b>'+p+'</b>　魅 <b>'+m+'</b></div>'
   +'<div style="margin-top:8px">'+ch.trait+'</div></div>';
  await modal("子嗣・"+ch.n,html,[{t:"返回",v:1,cls:"pri"}]);
 }
 async function haremChildrenView(){
  while(true){
-  const list=G.children||[];
+  const list=childSort(G.children||[]);
   const box=document.createElement("div");
   box.innerHTML='<div class="harem-hdr">田氏子嗣一覽：已降世 <b>'+list.length+'</b> / '+TIAN_SONS.length+'（尚餘 '+unusedTianSons().length+' 名）</div><div id="chList" style="max-height:52vh;overflow-y:auto"></div>';
   const clEl=box.querySelector("#chList");
@@ -1772,7 +1840,7 @@ async function haremChildrenView(){
     const age=ageOn(G.year,G.month,curDay(),...ch.bd);
     const d=document.createElement("div");
     d.className="harem-row";d.style.cursor="pointer";
-    d.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><span><span class="harem-badge">'+ch.zb+'</span><b>'+ch.n+'</b>（母：'+ch.mother+'）</span><span style="font-size:12px;color:'+(ch.debuted?"#8f8":"#ffd77a")+'">'+(ch.debuted?"已出仕":"未出仕")+'・'+age+'歲</span></div><div style="font-size:11px;opacity:.8">'+ch.bd[0]+'年'+ch.bd[1]+'月'+ch.bd[2]+'日生</div>';
+    d.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><span><span class="harem-badge">'+sonLabel(ch)+'</span><b>'+ch.n+'</b>（母：'+ch.mother+'）</span><span style="font-size:12px;color:'+(ch.debuted?"#8f8":"#ffd77a")+'">'+(ch.debuted?"已出仕":"未出仕")+'・'+age+'歲</span></div><div style="font-size:11px;opacity:.8">'+ch.bd[0]+'年'+ch.bd[1]+'月'+ch.bd[2]+'日生</div>';
     d.onclick=()=>modal.close(ch);
     clEl.appendChild(d);
    });
@@ -1842,7 +1910,7 @@ async function haremMarryView(){
 async function haremStatsView(){
  const H=haremState();
  const box=document.createElement("div");
- const list=H.w.map(w=>({w,cnt:(w.slog||[]).length,sons:consortSons(w.n).length})).sort((a,b)=>b.cnt-a.cnt||a.w.slot-b.w.slot);
+ const list=H.w.map(w=>{const cs=consortSons(w.n);const diC=cs.filter(isChildDi).length,shuC=cs.length-diC;const stag=cs.length?(diC&&shuC?"嫡"+diC+"庶"+shuC:(diC?"嫡"+diC+"子":"庶"+shuC+"子")):"";return{w,cnt:(w.slog||[]).length,stag}}).sort((a,b)=>b.cnt-a.cnt||a.w.slot-b.w.slot);
  const tot=list.reduce((s,x)=>s+x.cnt,0);
  const totSons=(G.children||[]).length;
  const maxCnt=Math.max(1,...list.map(x=>x.cnt));
@@ -1853,14 +1921,14 @@ async function haremStatsView(){
  if(!list.length){
   wrap.innerHTML='<div style="opacity:.75;padding:12px;text-align:center;font-size:12px">尚無後宮侍寢紀錄。</div>';
  }else{
-  list.forEach(({w,cnt,sons})=>{
+  list.forEach(({w,cnt,stag})=>{
    const pct=cnt>0?Math.max(4,Math.round(cnt*100/maxCnt)):0;
    const row=document.createElement("div");
    row.className="hstat-row";
    row.innerHTML='<span class="hstat-nm" title="'+w.n+'（'+consortTitle(w)+'）">'+w.n+'</span>'
     +'<div class="hstat-track"><div class="hstat-fill" style="width:'+pct+'%"></div></div>'
     +'<span class="hstat-cnt">'+cnt+'</span>'
-    +(sons>0?'<span class="hstat-son">'+sons+'子</span>':'');
+    +(stag?'<span class="hstat-son">'+stag+'</span>':'');
    wrap.appendChild(row);
   });
  }
@@ -1978,7 +2046,7 @@ async function haremPickerView(){
   }else{
    sorted.forEach(w=>{
     const ca=canAttend(w),elig=ca.ok&&H.usedXun<HAREM_MAX_XUN;
-    const sons=consortSons(w.n);
+    const sons=childSort(consortSons(w.n));
     const mark=(w.preg&&w.preg.known)?'<span style="color:#ff9ad5">·孕</span>':((w.recUntil&&nowXun()<w.recUntil)?'<span style="color:#f99">·休</span>':'');
     const b=document.createElement("button");
     b.type="button";
@@ -1987,7 +2055,7 @@ async function haremPickerView(){
     b.style.cssText="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px 2px;min-height:0;line-height:1.12;text-align:center;border-radius:4px;width:100%;overflow:hidden;"+(elig?"":"opacity:0.4;filter:grayscale(0.6);cursor:not-allowed");
     b.innerHTML='<span style="font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">'+w.n+'</span>'
      +'<span style="font-size:9px;opacity:.82;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">'+consortTitle(w)+mark+'</span>'
-     +(sons.length?'<span style="font-size:8.5px;color:#ffd77a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">'+sons.map(s=>s.n).join("、")+'</span>':'');
+     +(sons.length?'<span style="font-size:8.5px;color:#ffd77a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">'+sons.map(s=>s.n+"("+sonShort(s)+")").join("、")+'</span>':'');
     if(elig)b.onclick=()=>{ttsUnlock();modal.close({a:"attend",w})};
     grid.appendChild(b);
    });
@@ -2071,9 +2139,9 @@ async function haremView(){
     const hs=row.querySelector(".hSons");
     if(sons.length){
      hs.innerHTML='<span style="opacity:.8">子嗣：</span>';
-     sons.forEach(s=>{
+     childSort(sons).forEach(s=>{
       const sp=document.createElement("span");
-      sp.className="harem-chip";sp.textContent=s.n+(s.debuted?"(出仕)":"");
+      sp.className="harem-chip";sp.textContent=sonLabel(s)+" "+s.n+(s.debuted?"(出仕)":"");
       sp.onclick=()=>go({a:"son",ch:s});
       hs.appendChild(sp);
      });
