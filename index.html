@@ -1412,13 +1412,18 @@ async function runAttendScene(w,autoMode){
  return{favDelta,sig,transcript};
 }
 // ---------- 後宮系統（侍寢・誕子・出仕・介面） ----------
-async function doAttend(w,autoMode){
+async function doAttend(w,autoMode,quickMode){
  const H=haremState();
  if(H.usedXun>=HAREM_MAX_XUN){if(!autoMode)toast("本旬侍寢次數已用盡（5/5）");return false}
  const ca=canAttend(w);
  if(!ca.ok){if(!autoMode)toast(w.n+" "+ca.why+"，暫不可侍寢");return false}
  const silent=!!(autoMode||H.noPopup);
- const sc=await runAttendScene(w,silent);
+ let sc=null;
+ if(!quickMode){
+  sc=await runAttendScene(w,silent);
+ }else{
+  w.fav=cl((w.fav|0)+2,0,100);
+ }
  H.usedXun++;H.usedAt=nowXun();
  w.lastX=nowXun();
  w.slog=w.slog||[];
@@ -1429,7 +1434,9 @@ async function doAttend(w,autoMode){
   w.preg={cX:nowXun(),dX:nowXun()+3,bX:nowXun()+30,known:false,logIdx};
   w.slog[logIdx][1]=1;
  }
- if(H.noPopup&&!autoMode){
+ if(quickMode&&!autoMode){
+  toast(w.n+"速寝一夜（本旬 "+H.usedXun+"/"+HAREM_MAX_XUN+"）");
+ }else if(H.noPopup&&!autoMode){
   toast("已侍寢 "+w.n+"（寵愛 "+(sc.favDelta>=0?"+":"")+sc.favDelta+"，本旬 "+H.usedXun+"/"+HAREM_MAX_XUN+"）");
  }
  return true;
@@ -1844,8 +1851,9 @@ async function haremView(){
      +'<span><span class="harem-badge">'+consortTitle(w)+'</span><b>'+w.n+'</b>（'+pt+'・'+age+'歲）</span>'
      +'<span style="font-size:12px">寵愛 <b style="color:#ffd77a">'+(w.fav|0)+'</b>　'+stTxt+'</span></div>'
      +'<div class="hSons" style="margin-top:3px;font-size:11px"></div>'
-     +'<div style="display:flex;gap:5px;margin-top:5px">'
+     +'<div style="display:flex;gap:5px;margin-top:5px;flex-wrap:wrap">'
      +'<button type="button" class="bAt pri" style="padding:3px 9px;font-size:12px"'+((!ca.ok||H.usedXun>=HAREM_MAX_XUN)?' disabled':'')+'>侍寢</button>'
+     +'<button type="button" class="bQk" style="padding:3px 9px;font-size:12px"'+((!ca.ok||H.usedXun>=HAREM_MAX_XUN)?' disabled':'')+'>速寝</button>'
      +'<button type="button" class="bTi" style="padding:3px 9px;font-size:12px">冊封</button>'
      +'<button type="button" class="bBi" style="padding:3px 9px;font-size:12px">列傳</button>'
      +'</div>';
@@ -1862,6 +1870,7 @@ async function haremView(){
      hs.innerHTML='<span style="opacity:.55">尚無子嗣</span>';
     }
     row.querySelector(".bAt").onclick=()=>{ttsUnlock();modal.close({a:"attend",w})};
+    row.querySelector(".bQk").onclick=()=>modal.close({a:"quick",w});
     row.querySelector(".bTi").onclick=()=>modal.close({a:"title",w});
     row.querySelector(".bBi").onclick=()=>modal.close({a:"bio",w});
     hl.appendChild(row);
@@ -1874,6 +1883,7 @@ async function haremView(){
   else if(act.a==="grid")await haremOverallGridView();
   else if(act.a==="voice")await haremVoiceSettingsView();
   else if(act.a==="attend")await doAttend(act.w,false);
+  else if(act.a==="quick")await doAttend(act.w,false,true);
   else if(act.a==="title")await haremTitleView(act.w);
   else if(act.a==="bio")await haremBioView(act.w);
   else if(act.a==="son")await childDetailView(act.ch);
