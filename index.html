@@ -134,6 +134,17 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:5px 4px;b
 .hgrid td.hg-sel{outline:1.5px solid #ffd77a}
 .hg-detail{margin-top:6px;padding:6px 8px;background:#2a1a0c;border:1px solid #6b4820;border-radius:6px;font-size:12px;color:#ffe6b8;min-height:20px;line-height:1.5}
 .tlog-item{padding:2px 0;border-bottom:1px dashed #3d2814;font-size:12px}
+.harem-hdr-bar{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.tts-spk{background:#3d2814;color:#ffd77a;border:1px solid #7a5224;border-radius:5px;padding:2px 7px;font-size:13px;cursor:pointer;line-height:1.2;flex-shrink:0}
+.tts-spk.off{opacity:.55;color:#bca}
+.tts-line{display:flex;align-items:flex-start;gap:5px;margin:0 0 8px}
+.tts-line .tts-txt{flex:1;min-width:0}
+.tts-play{background:#362210;color:#ffd77a;border:1px solid #6b4820;border-radius:4px;padding:1px 5px;font-size:11px;cursor:pointer;flex-shrink:0;margin-top:2px;line-height:1.3}
+.tts-play:hover,.tts-play:active{background:#523418;border-color:#ffd77a}
+.tts-set-row{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 0;border-bottom:1px dashed #3d2814;font-size:12px}
+.tts-set-row select{background:#24160a;color:#ffe6b8;border:1px solid #6b4820;border-radius:4px;padding:3px 4px;font-size:11px;max-width:190px;flex:1}
+.tts-set-row input[type=range]{flex:1;max-width:150px;accent-color:#d89c3a}
+.tts-note{font-size:11px;color:#f5c16c;background:#2b1b0c;border:1px solid #5a3c1a;border-radius:5px;padding:5px 7px;margin-bottom:6px;line-height:1.45}
 </style></head><body>
 <div id="app">
  <div id="top"><span id="date"></span><button id="bBgm" title="音樂">🎵</button><button id="bOff">武將</button><button id="bFac">勢力</button><button id="bAllOff">武將</button><button id="bCity">城市</button><button id="bSch">太學</button><button id="bHarem">後宮</button><button id="bMenu">選單</button><button id="bVictory" style="display:none;background:#8a5a10;color:#fff;border-color:#ffd77a">結束遊戲</button><button id="bEnd" class="pri">結束回合</button></div>
@@ -427,7 +438,14 @@ function pick(title,items,multi=0){const box=document.createElement("div");const
  items.forEach((it,i)=>{const b=document.createElement("button");b.className="pick"+(it.v&&it.v.loy!=null&&devJobOf(it.v)?" djrow":"");btnOf.set(it.v,b);b.disabled=!!it.dis;b.innerHTML=`<span>${it.label}${it.v&&it.v.loy!=null?DJB(it.v):""}</span><small>${it.sub||""}</small>`;b.onclick=()=>{if(!multi){modal.close(it.v)}else{if(sel.has(i)){sel.delete(i);b.classList.remove("on")}else if(sel.size<multi){sel.add(i);b.classList.add("on")}}};box.appendChild(b)});if(isO)box.prepend(sortBar(()=>items.map(x=>x.v),vs=>vs.forEach(v=>box.appendChild(btnOf.get(v)))));
  const btns=[{t:"取消",v:null}];if(multi&&items.length)btns.push({t:"確定",v:"ok",cls:"pri"});
  return modal(title,box,btns).then(v=>{if(multi&&v=="ok")return[...sel].map(i=>items[i].v);if(v=="ok")return null;return v})}
-const offItem=o=>({label:`${o.n}${isLord(o)?" 👑":""}`,sub:`統${o.t} 武${o.w} 智${o.z} 政${o.p} 魅${o.m} 忠${o.loy}`,v:o});
+const maxActs=o=>(o&&isLord(o))?2:1;
+const actsUsed=o=>o?(o.acts!=null?o.acts:(o.done?maxActs(o):0)):0;
+const actsLeft=o=>Math.max(0,maxActs(o)-actsUsed(o));
+function useAct(o,all){if(!o)return;const mx=maxActs(o);o.acts=all?mx:Math.min(mx,actsUsed(o)+1);o.done=(o.acts>=mx)}
+function resetAct(o){if(!o)return;o.acts=0;o.done=false}
+const actBadge=o=>{if(!o||maxActs(o)<=1)return"";const u=actsUsed(o),mx=maxActs(o);return`<span class="tag" style="background:${u<mx?"#2a5a2a":"#4a3520"};color:${u<mx?"#b8ffb8":"#ccc"};max-width:none;flex-shrink:0;overflow:visible">行動 ${u}/${mx}</span>`};
+const actTxt=o=>(o&&maxActs(o)>1)?`（行動 ${actsUsed(o)}/${maxActs(o)}）`:"";
+const offItem=o=>({label:`${o.n}${isLord(o)?" 👑":""}${actTxt(o)}`,sub:`統${o.t} 武${o.w} 智${o.z} 政${o.p} 魅${o.m} 忠${o.loy}`,v:o});
 // ---------- map ----------
 const view={s:1,x:0,y:0};let selCity=null;
 const txtOn=h=>{const m=/^#?([0-9a-f]{6})$/i.exec(h||"");if(!m)return"#fff";const n=parseInt(m[1],16),l=(.299*(n>>16)+.587*(n>>8&255)+.114*(n&255));return l>150?"#222":"#fff"};
@@ -585,7 +603,7 @@ ${mine?schPanelHtml(c):""}
  ${mine&&G.offs.some(o=>!o.dead&&o.c==c.id&&o.st=="hidden")?`<div class="ohint">💡 傳聞此地有在野賢才，試試「搜索」</div>`:""}${free.map(o=>{const nw=o.foundAt==nowM();return`<div class="orow ${nw?"newrow":""}">${avHtml(o)}<span class="nm">${o.n}</span><span class="tag rk">在野</span><span class="stn">${o.t}</span><span class="stn">${o.w}</span><span class="stn">${o.z}</span><span class="stn">${o.p}</span><span class="stn">${o.m}</span><span class="stn">-</span><span class="tags"><span class="tag" style="${nw?"background:#0aa":""}">${nw?"本月發現":"在野"}</span></span></div>`}).join("")}</div></div>`;
  $("#pClose").onclick=()=>{selCity=null;render()};if($("#pAuto"))$("#pAuto").onclick=()=>toggleAuto(c);if($("#pShuai"))$("#pShuai").onclick=()=>appointPost(c,"shuai");if($("#pShi"))$("#pShi").onclick=()=>appointPost(c,"shi");if($("#pBie"))$("#pBie").onclick=()=>appointPost(c,"bie");p.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>command(b.dataset.k,c))}
 async function pickOff(c,title,multi){const av=offsIn(c.id,0).filter(o=>!o.done);if(!av.length){toast("此城沒有可行動的武將");return null}return pick(title,av.map(offItem),multi)}
-async function pickOffBy(c,title,sk,extra,dis){const av=offsIn(c.id,0).filter(o=>!o.done&&!(dis&&dis(o))).sort((a,b)=>b[sk]-a[sk]);if(!av.length){toast(dis?"無可執行的武將":"此城沒有可行動的武將");return null}return pick(title,av.map(o=>({label:`${o.n}${isLord(o)?" 👑":""}`,sub:`<b style="color:#ffd77a">${SKN[sk]}${o[sk]}</b>　統${o.t} 武${o.w} 智${o.z} 政${o.p} 魅${o.m}${extra?`　${extra(o)}`:""}`,v:o})))}
+async function pickOffBy(c,title,sk,extra,dis){const av=offsIn(c.id,0).filter(o=>!o.done&&!(dis&&dis(o))).sort((a,b)=>b[sk]-a[sk]);if(!av.length){toast(dis?"無可執行的武將":"此城沒有可行動的武將");return null}return pick(title,av.map(o=>({label:`${o.n}${isLord(o)?" 👑":""}${actTxt(o)}`,sub:`<b style="color:#ffd77a">${SKN[sk]}${o[sk]}</b>　統${o.t} 武${o.w} 智${o.z} 政${o.p} 魅${o.m}${extra?`　${extra(o)}`:""}`,v:o})))}
 async function command(k,c){
  const enemyAdj=adj(c.id).filter(j=>C(j).f!=0).map(C),ownAdj=adj(c.id).filter(j=>C(j).f==0).map(C);
  if(k=="開發")return devCmd(c);
@@ -597,29 +615,29 @@ async function command(k,c){
  if(k=="訓練"){const os=await pickOffs(c,"訓練：選擇武將","w",o=>{const k2=trainCost(o);return`金${k2.g} 糧${k2.f} 預計+${trainGain(o.w)}`},1,o=>{const k2=trainCost(o);return c.gold<k2.g||c.food<k2.f});if(!os)return;await summary("訓練結果",os.map(o=>doTrain(o,c)))}
  if(k=="搜索"){const os=await pickOffs(c,"搜索：選擇武將","z",o=>`發現率${Math.round(Math.min(.98,searchP(o.z)*fame(0))*100)}%`,1);if(!os)return;await summary("搜索結果",os.map(o=>doSearch(o,c)))}
  if(k=="登用"){const o=await pickOffBy(c,"登用：選擇使者（魅力）","m");if(!o)return;const ts=[...G.offs.filter(x=>!x.dead&&x.c==c.id&&x.st=="free"),...enemyAdj.flatMap(e=>offsIn(e.id).filter(x=>x.f>=0&&!isLord(x)))];
-  const t=await pick("登用對象",ts.map(x=>({label:`${x.foundAt==nowM()?"🆕":""}${x.n}（${x.st=="free"?(x.fired?"已開除・在野":"在野"):fname(x.f)+"·"+C(x.c).n}）`,sub:`統${x.t} 武${x.w} 智${x.z} 政${x.p} 魅${x.m}・總${otot(x)}・忠${x.loy}・成功${Math.round(hireP(o,x)*100)}%`,v:x})).sort((a,b)=>hireP(o,b.v)-hireP(o,a.v)));if(!t)return;o.done=true;
-  const p=hireP(o,t);if(R()<p){t.f=0;t.st="serve";t.c=c.id;t.loy=ri(70,90);recruitRank(t);t.done=true;delete t.fired;await modal("登用成功",`${t.n}：「願為主公效犬馬之勞！」`);logMsg(`${t.n} 加入${fname(0)}軍`)}else toast(`${t.n} 拒絕了登用`)}
+  const t=await pick("登用對象",ts.map(x=>({label:`${x.foundAt==nowM()?"🆕":""}${x.n}（${x.st=="free"?(x.fired?"已開除・在野":"在野"):fname(x.f)+"·"+C(x.c).n}）`,sub:`統${x.t} 武${x.w} 智${x.z} 政${x.p} 魅${x.m}・總${otot(x)}・忠${x.loy}・成功${Math.round(hireP(o,x)*100)}%`,v:x})).sort((a,b)=>hireP(o,b.v)-hireP(o,a.v)));if(!t)return;useAct(o);
+  const p=hireP(o,t);if(R()<p){t.f=0;t.st="serve";t.c=c.id;t.loy=ri(70,90);recruitRank(t);useAct(t,true);delete t.fired;await modal("登用成功",`${t.n}：「願為主公效犬馬之勞！」`);logMsg(`${t.n} 加入${fname(0)}軍`)}else toast(`${t.n} 拒絕了登用`)}
  if(k=="計略"){const plotAdj=enemyAdj.filter(e=>e.f>=0); /* 無主城不可敵對計謀；醫療僅需本城傷員 */const hasW=(c.wound||0)>0;if(!plotAdj.length&&!hasW)return toast("沒有鄰接的敵方城池，且本城無傷員可醫療");const opts=[];if(plotAdj.length){opts.push({label:"離間",sub:"降低敵將忠誠・對敵城軍師智・需金（視智差；智高過軍師5則免費）",v:1},{label:"煽動",sub:"降低敵城民忠與兵力・智×民忠・需金（視智差；智高過軍師5則免費）",v:2},{label:"掠奪",sub:"劫掠鄰城金糧・統率×城防",v:3})}if(hasW){opts.push({label:"療傷",sub:`傷員${c.wound}→兵力（智≥50）`,v:4},{label:"神醫",sub:`大量治療（智≥80・金×1.5・傷員<3000一次全治）`,v:5})}const ty=await pick("計略",opts);if(!ty)return;
   const sk=ty==3?"t":"z";const o=await pickOffBy(c,`計略：選擇武將（${SKN[sk]}）`,sk,x=>ty==4?`療傷約${Math.round(medRate(x,c,1)*100)}%`:ty==5?((c.wound||0)>0&&(c.wound||0)<3000?`一次全治（傷員${c.wound}）`:`神醫約${Math.round(medRate(x,c,2)*100)}%`):"",ty==4?x=>x.z<50:ty==5?x=>x.z<80:null);if(!o)return;
-  if(ty==4||ty==5){const lv=ty==5?2:1;if(o.z<(lv==2?80:50))return toast(lv==2?"需智力≥80 才能施展神醫":"需智力≥50 才能療傷");const cost=medCost(o,lv);if(c.gold<cost)return toast(`金不足（需${cost}）`);c.gold-=cost;o.done=true;const heal=applyWoundHeal(c,medHealPrev(o,c,lv));const xe=gainExp(o,XP.plot,o.z);const nm=lv==2?"神醫":"療傷";toast(`${o.n}（智${o.z}・${rkDisp(o)}）${nm}：傷員 −${heal} → 兵力 +${heal}（餘傷${c.wound}・兵${c.troops}） 經驗+${xe}`);logMsg(`${o.n} 於${c.n}${nm} 傷員${heal}`);return}
+  if(ty==4||ty==5){const lv=ty==5?2:1;if(o.z<(lv==2?80:50))return toast(lv==2?"需智力≥80 才能施展神醫":"需智力≥50 才能療傷");const cost=medCost(o,lv);if(c.gold<cost)return toast(`金不足（需${cost}）`);c.gold-=cost;useAct(o);const heal=applyWoundHeal(c,medHealPrev(o,c,lv));const xe=gainExp(o,XP.plot,o.z);const nm=lv==2?"神醫":"療傷";toast(`${o.n}（智${o.z}・${rkDisp(o)}）${nm}：傷員 −${heal} → 兵力 +${heal}（餘傷${c.wound}・兵${c.troops}） 經驗+${xe}`);logMsg(`${o.n} 於${c.n}${nm} 傷員${heal}`);return}
   if(ty==1){const t=await pick("離間對象",plotAdj.flatMap(e=>offsIn(e.id).filter(x=>x.f>=0&&!isLord(x))).map(x=>({label:`${x.n}`,sub:`統${x.t} 武${x.w} 智${x.z} 政${x.p} 魅${x.m}・總${otot(x)}・${C(x.c).n}・忠${x.loy}・成功${Math.round(plotP(o,x)*100)}%・需金${plotCost(o,x.f)}${shiGuard(x.f)?"・對方軍師智≥105，成功率÷3":""}`,v:x})).sort((a,b)=>plotP(o,b.v)-plotP(o,a.v)));if(!t)return;
    const cost=plotCost(o,t.f);const note=shiGuard(t.f)?"<br>對方軍師智≥105，成功率÷3":"";
    if(!(await modal("離間",`對 ${t.n} 施展離間：花費金${cost}（無論成敗均扣除）。成功率 ${Math.round(plotP(o,t)*100)}%。${note}`,[{t:"取消",v:0},{t:"確定",v:1,cls:"pri"}])))return;
-   if(c.gold<cost)return toast(`金不足（需${cost}）`);c.gold-=cost;o.done=true;if(R()<plotP(o,t)){const d=ri(6,16);t.loy=Math.max(0,t.loy-d);const xe=gainExp(o,XP.plot,o.z);toast(`離間成功！${t.n} 忠誠 -${d}（${t.loy}）${cost?` 金−${cost}`:""} 經驗+${xe}`)}else{const xe=gainExp(o,XP.fail,o.z);toast(`離間失敗${cost?` 金−${cost}`:""} 經驗+${xe}`)}}
+   if(c.gold<cost)return toast(`金不足（需${cost}）`);c.gold-=cost;useAct(o);if(R()<plotP(o,t)){const d=ri(6,16);t.loy=Math.max(0,t.loy-d);const xe=gainExp(o,XP.plot,o.z);toast(`離間成功！${t.n} 忠誠 -${d}（${t.loy}）${cost?` 金−${cost}`:""} 經驗+${xe}`)}else{const xe=gainExp(o,XP.fail,o.z);toast(`離間失敗${cost?` 金−${cost}`:""} 經驗+${xe}`)}}
   else if(ty==2){const t=await pick("煽動目標",plotAdj.map(e=>({label:e.n,sub:`${fname(e.f)} 軍師智${shiZ(e)}・民忠${e.loy}・成功${Math.round(stirP(o,e)*100)}%・需金${plotCost(o,e.f)}${shiGuard(e.f)?"・對方軍師智≥105，成功率÷3":""}`,v:e})).sort((a,b)=>stirP(o,b.v)-stirP(o,a.v)));if(!t)return;
    const cost=plotCost(o,t.f);const note=shiGuard(t.f)?"<br>對方軍師智≥105，成功率÷3":"";
    if(!(await modal("煽動",`對 ${t.n} 施展煽動：花費金${cost}（無論成敗均扣除）。成功率 ${Math.round(stirP(o,t)*100)}%。${note}`,[{t:"取消",v:0},{t:"確定",v:1,cls:"pri"}])))return;
-   if(c.gold<cost)return toast(`金不足（需${cost}）`);c.gold-=cost;o.done=true;if(R()<stirP(o,t)){t.loy=Math.max(0,t.loy-ri(6,15));t.troops=Math.round(t.troops*.9);const xe=gainExp(o,XP.plot,o.z);toast(`煽動成功！${t.n} 民心動搖${cost?` 金−${cost}`:""} 經驗+${xe}`)}else{const xe=gainExp(o,XP.fail,o.z);toast(`煽動失敗${cost?` 金−${cost}`:""} 經驗+${xe}`)}}
-  else{const t=await pick("掠奪目標",plotAdj.map(e=>({label:e.n,sub:`${fname(e.f)} 太守${(getShuai(e)||{n:"無"}).n}(${shuaiPow(e)})・城防${e.def|0}・成功${Math.round(plunderP(o,e)*100)}%・金${e.gold} 糧${e.food}`,v:e})).sort((a,b)=>plunderP(o,b.v)-plunderP(o,a.v)));if(!t)return;o.done=true;const ok=R()<plunderP(o,t);if(ok){const sg=Math.min(t.gold,Math.min(220,Math.round(t.gold*(.08+.07*R()))));const sf=Math.min(t.food,Math.min(900,Math.round(t.food*(.08+.07*R()))));t.gold-=sg;t.food-=sf;c.gold+=sg;c.food+=sf;t.loy=Math.max(0,t.loy-ri(1,4));const xe=gainExp(o,XP.plot,o.t);toast(`掠奪成功！自${t.n}奪得 金+${sg} 糧+${sf} 經驗+${xe}`);logMsg(`${o.n} 掠奪${t.n} 金${sg}・糧${sf}`)}else{const xe=gainExp(o,XP.fail,o.t);toast(`掠奪失敗 經驗+${xe}`)}}}
+   if(c.gold<cost)return toast(`金不足（需${cost}）`);c.gold-=cost;useAct(o);if(R()<stirP(o,t)){t.loy=Math.max(0,t.loy-ri(6,15));t.troops=Math.round(t.troops*.9);const xe=gainExp(o,XP.plot,o.z);toast(`煽動成功！${t.n} 民心動搖${cost?` 金−${cost}`:""} 經驗+${xe}`)}else{const xe=gainExp(o,XP.fail,o.z);toast(`煽動失敗${cost?` 金−${cost}`:""} 經驗+${xe}`)}}
+  else{const t=await pick("掠奪目標",plotAdj.map(e=>({label:e.n,sub:`${fname(e.f)} 太守${(getShuai(e)||{n:"無"}).n}(${shuaiPow(e)})・城防${e.def|0}・成功${Math.round(plunderP(o,e)*100)}%・金${e.gold} 糧${e.food}`,v:e})).sort((a,b)=>plunderP(o,b.v)-plunderP(o,a.v)));if(!t)return;useAct(o);const ok=R()<plunderP(o,t);if(ok){const sg=Math.min(t.gold,Math.min(220,Math.round(t.gold*(.08+.07*R()))));const sf=Math.min(t.food,Math.min(900,Math.round(t.food*(.08+.07*R()))));t.gold-=sg;t.food-=sf;c.gold+=sg;c.food+=sf;t.loy=Math.max(0,t.loy-ri(1,4));const xe=gainExp(o,XP.plot,o.t);toast(`掠奪成功！自${t.n}奪得 金+${sg} 糧+${sf} 經驗+${xe}`);logMsg(`${o.n} 掠奪${t.n} 金${sg}・糧${sf}`)}else{const xe=gainExp(o,XP.fail,o.t);toast(`掠奪失敗 經驗+${xe}`)}}}
  if(k=="移動"){const avm=offsIn(c.id,0).filter(o=>!o.done||schPinned(o));if(!avm.length)return toast("此城沒有可行動的武將");const os=await pick("移動：選擇武將（可多選）",avm.map(o=>{const it=offItem(o);if(schPinned(o))it.sub=(it.sub||"")+`　<span style="color:#ffd77a">太學${schRole(o)}中（移動將結束課業）</span>`;return it}),avm.length);if(!os||!os.length)return;
-  const pin=os.find(schPinned);if(pin){const role=schRole(pin);if(!(await modal("主公在太學",`主公 ${pin.n} 正任太學${role}。移動將結束其太學課業${role=="教席"?"（本班解散，課業經驗保留）":"（課業經驗保留）"}。確定移動？`,[{t:"取消",v:0},{t:"確定移動",v:1,cls:"pri"}])))return;schDrop(pin)}const dests=facCities(0).filter(e=>e.id!=c.id);if(!dests.length)return toast("沒有其他己方城池");const t=await pickCityOnMap(`移動至（${os.length}名武將・己方任意城）`,c,dests.map(e=>({c:e,h:adj(c.id).includes(e.id)?1:2})),{showHops:false,confirmText:"確定移動",sub:`移動武將（${os.length}名）：<b>${os.map(x=>x.n).join("、")}</b>`});if(!t)return;if(!(await confirmPostLeave(c,os,"移動")))return;os.forEach(o=>{o.c=t.id;o.done=true});syncPosts();toast(`${os.length}名武將移動至${t.n}`)}
+  const pin=os.find(schPinned);if(pin){const role=schRole(pin);if(!(await modal("主公在太學",`主公 ${pin.n} 正任太學${role}。移動將結束其太學課業${role=="教席"?"（本班解散，課業經驗保留）":"（課業經驗保留）"}。確定移動？`,[{t:"取消",v:0},{t:"確定移動",v:1,cls:"pri"}])))return;schDrop(pin)}const dests=facCities(0).filter(e=>e.id!=c.id);if(!dests.length)return toast("沒有其他己方城池");const t=await pickCityOnMap(`移動至（${os.length}名武將・己方任意城）`,c,dests.map(e=>({c:e,h:adj(c.id).includes(e.id)?1:2})),{showHops:false,confirmText:"確定移動",sub:`移動武將（${os.length}名）：<b>${os.map(x=>x.n).join("、")}</b>`});if(!t)return;if(!(await confirmPostLeave(c,os,"移動")))return;os.forEach(o=>{o.c=t.id;useAct(o,true)});syncPosts();toast(`${os.length}名武將移動至${t.n}`)}
  if(k=="輸送")return trCmd(c);
  if(k=="太學")return schoolCmd(c);
  if(k=="褒賞")return awardCmd(c);
  if(k=="出征"){if(!enemyAdj.length)return toast("沒有鄰接的敵城");const t=await pick("出征目標",enemyAdj.map(e=>({label:e.n,sub:`${fname(e.f)} 兵${e.troops} 城防${e.def} 武將${offsIn(e.id).length}`,v:e})));if(!t)return;
   const os=await pickOff(c,"出征武將（最多5名）",5);if(!os||!os.length)return;const capS=os.reduce((s,o)=>s+troopCap(o),0);const r=await pick(`出兵比例（帶兵上限合計 ${capS}）`,[.5,.7,.9].map(x=>({label:`${x*100}%`,sub:`${Math.min(capS,Math.floor(c.troops*x))}人`,v:x})));if(!r)return;const tr=Math.min(capS,Math.floor(c.troops*r));if(tr<500)return toast("兵力不足");
   const shares=unitShares(os,tr);const left={arms:c.arms|0,bows:c.bows|0,horses:c.horses|0};const types=[];for(let i=0;i<os.length;i++){const o=os[i],need=shares[i];const ty=await pick(`${o.n} 的兵種（約${need}人・統${o.t} 武${o.w} 智${o.z}）`,Object.entries(TY).map(([k,T])=>({label:`${T.ic} ${T.n}（Lv${techLv(0,k)}）`,sub:`${GNM[GEAR[k]]}剩${left[GEAR[k]]}／需${need}・移動${T.mv} 射程${T.r.join("-")}・剋${TY[BEATS[k]].n}${k==autoType(o)?"・推薦":""}`,v:k,dis:left[GEAR[k]]<need})));if(!ty)return;left[GEAR[ty]]-=need;types.push(ty)}
-  if(!(await confirmPostLeave(c,os,"出征")))return;const food=Math.min(c.food,Math.ceil(tr/5));c.troops-=tr;c.food-=food;os.forEach(o=>o.done=true);await war(0,c,t,os,tr,true,"A",types,food);syncPosts();}
+  if(!(await confirmPostLeave(c,os,"出征")))return;const food=Math.min(c.food,Math.ceil(tr/5));c.troops-=tr;c.food-=food;os.forEach(o=>useAct(o,true));await war(0,c,t,os,tr,true,"A",types,food);syncPosts();}
  render()}
 // 指數成長：每30點能力效果翻倍 effect=base×2^((能力-50)/30)；以能力50為標準（30=0.5倍、50=1倍、70=2倍、90=4倍、100≈5.7倍）
 const expo=st=>Math.pow(2,(cl(st,1,110)-50)/30);
@@ -705,7 +723,7 @@ function giveItemToFaction(it,f){const d=itemDef(it);if(!d||f<0||!G.factions[f]|
 function lootCaptiveTreasures(o,by){if(!o||by==null||by<0||o.f===by)return[];const names=its(o).map(x=>x.n);if(!names.length)return[];const lines=[];
  names.forEach(n=>{stripItem(o,n);const z=giveItemToFaction(n,by);const zn=z?z.n:(by===0?"寶物庫":fname(by)+"軍");const line=`${o.n}的寶物${n}歸於${zn}`;logMsg(line);lines.push(line)});
  if(by===0&&lines.length)toast(lines.join("、"),4000);return lines}
-function dismiss(o){while(its(o).length)revokeItem(o,true);o.f=-1;o.st="free";o.loy=0;o.done=true;o.fired=1}
+function dismiss(o){while(its(o).length)revokeItem(o,true);o.f=-1;o.st="free";o.loy=0;useAct(o,true);o.fired=1}
 const loyRecF=loy=>cl(Math.pow(2,(loy-70)/15),.1,1.5);
 const recCap=c=>{const k=nowM();if(c._rm!==k){c._rm=k;c._rn=0}return Math.max(0,Math.floor(c.pop*.015)-c._rn)}; // 每城每月徵兵上限＝人口1.5% // 徵兵：民忠每15點翻倍（70=1倍、40=0.25倍、上限1.5倍）；基礎產量×0.5
 // ---------- 內政指令（可多人執行／自治共用） ----------
@@ -875,24 +893,374 @@ function fmtLine(txt,w,rivalName){
  const V=HAREM_SCENES.voices[pt]||HAREM_SCENES.voices["溫婉"];
  return txt.split("{N}").join(w.n).split("{S}").join(V.self).split("{R}").join(rivalName||"姊妹");
 }
-async function askSceneStep(title,hdr,storyHtml,opts,autoMode){
+// ---------- 後宮侍寢語音配音（Web Speech API） ----------
+const TTS_STORE_KEY="sango_tts_v1";
+const TTS_TYPES=["溫婉","才慧","端莊","清冷","嬌俏","英氣","孤傲","嬌憨"];
+const TTS_PROFILES={
+ "嬌憨":{p:1.24,r:1.08,desc:"高甜輕快"},
+ "嬌俏":{p:1.16,r:1.06,desc:"靈動活潑"},
+ "才慧":{p:1.08,r:1.00,desc:"清亮從容"},
+ "溫婉":{p:1.05,r:0.94,desc:"柔婉舒緩"},
+ "清冷":{p:0.98,r:0.89,desc:"清冽平緩"},
+ "端莊":{p:0.95,r:0.91,desc:"雍容沉穩"},
+ "英氣":{p:0.92,r:1.05,desc:"爽朗明快"},
+ "孤傲":{p:0.87,r:0.86,desc:"低沉緩慢"}
+};
+const TTS_NARR_PROFILE={p:0.88,r:0.90};
+const TTS_FEM_HINTS=["tingting","ting-ting","meijia","mei-jia","sinji","sin-ji","xiaoxiao","xiaoyi","huihui","yaoyao","hsiaochen","hsiaoyu","hiumaan","hiugaai","yating","hanhan","yu-shu","lili","shanshan","female","woman","女"];
+const TTS_MALE_HINTS=["yunjian","yunxi","yunxia","yunyang","kangkang","danny","zhiwei","male","男","eddy","reed","rocko","grandpa","li-mu"];
+let _ttsVoices=[],_ttsInited=false,_ttsToken=0,_ttsUnlocked=false;
+
+function ttsSupported(){return typeof window!=="undefined"&&"speechSynthesis"in window&&typeof SpeechSynthesisUtterance!=="undefined"}
+function ttsIsZh(v){const lg=(v&&v.lang||"").toLowerCase();return lg.startsWith("zh")||lg.startsWith("cmn")||lg.startsWith("yue")}
+function ttsScoreVoice(v){
+ const nm=(v.name||"").toLowerCase(),lg=(v.lang||"").toLowerCase();
+ let sc=0;
+ if(lg==="zh-tw"||lg==="zh_tw")sc+=35;
+ else if(lg==="zh-cn"||lg==="zh_cn")sc+=32;
+ else if(lg==="zh-hk"||lg==="zh_hk")sc+=28;
+ else sc+=20;
+ for(let i=0;i<TTS_FEM_HINTS.length;i++){
+  if(nm.includes(TTS_FEM_HINTS[i])){sc+=60-Math.min(i,20);break}
+ }
+ for(const mh of TTS_MALE_HINTS){if(nm.includes(mh)){sc-=55;break}}
+ if(nm.includes("natural")||nm.includes("enhanced")||nm.includes("premium")||nm.includes("siri"))sc+=15;
+ if(nm.includes("google")||nm.includes("microsoft")||nm.includes("apple"))sc+=5;
+ return sc;
+}
+function ttsRefreshVoices(){
+ if(!ttsSupported())return[];
+ const all=window.speechSynthesis.getVoices()||[];
+ _ttsVoices=all.filter(ttsIsZh).sort((a,b)=>ttsScoreVoice(b)-ttsScoreVoice(a));
+ return _ttsVoices;
+}
+function ttsInit(){
+ if(_ttsInited)return;
+ _ttsInited=true;
+ if(!ttsSupported())return;
+ ttsRefreshVoices();
+ try{
+  if(typeof window.speechSynthesis.addEventListener==="function"){
+   window.speechSynthesis.addEventListener("voiceschanged",()=>{ttsRefreshVoices();ttsEnsureDefaultEnabled()});
+  }else{
+   window.speechSynthesis.onvoiceschanged=()=>{ttsRefreshVoices();ttsEnsureDefaultEnabled()};
+  }
+ }catch(e){}
+}
+function ttsDefaultCfg(){
+ return{enabled:null,readNarr:true,vol:1.0,speed:1.0,narrVoice:"",typeVoices:{}};
+}
+function ttsCfg(){
+ ttsInit();
+ let cfg=null;
+ try{
+  const raw=localStorage.getItem(TTS_STORE_KEY);
+  if(raw)cfg=JSON.parse(raw);
+ }catch(e){}
+ if(!cfg&&typeof G!=="undefined"&&G&&G.harem&&G.harem.tts)cfg=structuredClone(G.harem.tts);
+ cfg=Object.assign(ttsDefaultCfg(),cfg||{});
+ if(!cfg.typeVoices||typeof cfg.typeVoices!=="object")cfg.typeVoices={};
+ cfg.vol=cl(Number(cfg.vol)||1,0,1);
+ cfg.speed=cl(Number(cfg.speed)||1,0.6,1.6);
+ if(typeof cfg.readNarr!=="boolean")cfg.readNarr=true;
+ return cfg;
+}
+function ttsSaveCfg(cfg){
+ try{localStorage.setItem(TTS_STORE_KEY,JSON.stringify(cfg))}catch(e){}
+ if(typeof G!=="undefined"&&G&&G.harem)G.harem.tts=JSON.parse(JSON.stringify(cfg));
+}
+function ttsEnsureDefaultEnabled(){
+ const cfg=ttsCfg();
+ if(cfg.enabled===null){
+  const hasZh=ttsRefreshVoices().length>0;
+  return hasZh;
+ }
+ return !!cfg.enabled;
+}
+function ttsIsEnabled(){
+ if(!ttsSupported())return false;
+ const cfg=ttsCfg();
+ const hasZh=ttsRefreshVoices().length>0;
+ if(cfg.enabled===null)return hasZh;
+ return !!cfg.enabled&&hasZh;
+}
+function ttsIsMale(v){const nm=(v&&v.name||"").toLowerCase();return TTS_MALE_HINTS.some(h=>nm.includes(h))}
+function ttsAutoVoiceFor(role){
+ const all=ttsRefreshVoices();
+ if(!all.length)return null;
+ const fem=all.filter(v=>!ttsIsMale(v));
+ const vs=fem.length?fem:all;
+ if(vs.length===1)return vs[0];
+ const narrV=vs[1];
+ if(role==="narr")return narrV;
+ const pool=[vs[0],...vs.slice(2)];
+ const idx=Math.max(0,TTS_TYPES.indexOf(role));
+ return pool[idx%pool.length];
+}
+function ttsResolveVoice(role,cfg){
+ cfg=cfg||ttsCfg();
+ const vs=ttsRefreshVoices();
+ if(!vs.length)return null;
+ const pickUri=(role==="narr")?cfg.narrVoice:(cfg.typeVoices&&cfg.typeVoices[role]||"");
+ if(pickUri){
+  const found=vs.find(v=>(v.voiceURI||v.name)===pickUri);
+  if(found)return found;
+ }
+ return ttsAutoVoiceFor(role);
+}
+function ttsWomanOffset(w){
+ if(!w)return{p:0,r:0};
+ if(!w.vOff||typeof w.vOff.p!=="number"){
+  let h=0;const nm=w.n||"";
+  for(let i=0;i<nm.length;i++)h=(h*31+nm.charCodeAt(i))&0xffff;
+  const dp=(((h%11)-5)*0.012);
+  const dr=((((h>>4)%9)-4)*0.010);
+  w.vOff={p:Math.round(dp*1000)/1000,r:Math.round(dr*1000)/1000};
+ }
+ return w.vOff;
+}
+function ttsCleanText(s){
+ return String(s||"")
+  .replace(/<[^>]+>/g," ")
+  .replace(/&nbsp;/g," ").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">")
+  .replace(/……|…/g,"，")
+  .replace(/[「」『』【】（）()《》〈〉—·•※◆★☆]/g,"")
+  .replace(/\s+/g," ")
+  .trim();
+}
+function ttsExtractSegments(htmlOrText,readNarr){
+ const raw=String(htmlOrText||"").replace(/<br\s*\/?>/gi,"\n").replace(/<\/p>/gi,"\n").replace(/<[^>]+>/g,"");
+ const segs=[];
+ const re=/「([^」]+)」/g;
+ let last=0,m;
+ while((m=re.exec(raw))!==null){
+  if(readNarr&&m.index>last){
+   const nt=ttsCleanText(raw.slice(last,m.index));
+   if(nt)segs.push({type:"narr",text:nt});
+  }
+  const qt=ttsCleanText(m[1]);
+  if(qt)segs.push({type:"line",text:qt});
+  last=re.lastIndex;
+ }
+ if(readNarr&&last<raw.length){
+  const tail=ttsCleanText(raw.slice(last));
+  if(tail)segs.push({type:"narr",text:tail});
+ }
+ return segs;
+}
+function ttsStop(){
+ _ttsToken++;
+ if(!ttsSupported())return;
+ try{window.speechSynthesis.cancel()}catch(e){}
+}
+function ttsUnlock(){
+ if(_ttsUnlocked||!ttsSupported())return;
+ _ttsUnlocked=true;
+ try{
+  const u=new SpeechSynthesisUtterance("");
+  u.volume=0;
+  window.speechSynthesis.speak(u);
+  window.speechSynthesis.cancel();
+ }catch(e){}
+}
+function ttsSpeakSegments(segs,w,pt,force){
+ if(!ttsSupported())return;
+ const cfg=ttsCfg();
+ if(!force&&!ttsIsEnabled())return;
+ const vs=ttsRefreshVoices();
+ if(!vs.length)return;
+ ttsStop();
+ const tok=_ttsToken;
+ if(!segs||!segs.length)return;
+ const prof=TTS_PROFILES[pt]||TTS_PROFILES["溫婉"];
+ const off=ttsWomanOffset(w);
+ const consortV=ttsResolveVoice(pt,cfg);
+ const narrV=ttsResolveVoice("narr",cfg);
+ const sameVoice=consortV&&narrV&&(consortV.voiceURI||consortV.name)===(narrV.voiceURI||narrV.name);
+ const queue=segs.slice();
+ const next=()=>{
+  if(tok!==_ttsToken||!queue.length)return;
+  const seg=queue.shift();
+  const u=new SpeechSynthesisUtterance(seg.text);
+  if(seg.type==="narr"){
+   if(narrV){u.voice=narrV;u.lang=narrV.lang||"zh-TW"}else u.lang="zh-TW";
+   const np=sameVoice?Math.min(TTS_NARR_PROFILE.p,prof.p-0.14):TTS_NARR_PROFILE.p;
+   const nr=sameVoice?Math.min(TTS_NARR_PROFILE.r,prof.r-0.08):TTS_NARR_PROFILE.r;
+   u.pitch=cl(np,0.5,2.0);
+   u.rate=cl(nr*cfg.speed,0.5,2.0);
+  }else{
+   if(consortV){u.voice=consortV;u.lang=consortV.lang||"zh-TW"}else u.lang="zh-TW";
+   u.pitch=cl(prof.p+off.p,0.5,2.0);
+   u.rate=cl((prof.r+off.r)*cfg.speed,0.5,2.0);
+  }
+  u.volume=cfg.vol;
+  u.onend=()=>{if(tok===_ttsToken)next()};
+  u.onerror=()=>{if(tok===_ttsToken)next()};
+  try{
+   if(window.speechSynthesis.paused)window.speechSynthesis.resume();
+   window.speechSynthesis.speak(u);
+  }catch(e){}
+ };
+ next();
+}
+function ttsSpeakHtml(htmlStr,w,pt,force){
+ const cfg=ttsCfg();
+ const segs=ttsExtractSegments(htmlStr,cfg.readNarr);
+ ttsSpeakSegments(segs,w,pt,force);
+}
+function ttsEnhanceDlg(dlgEl,w,pt){
+ const ps=Array.from(dlgEl.querySelectorAll("p"));
+ ps.forEach(p=>{
+  const rawHtml=p.innerHTML;
+  const color=p.style.color||"";
+  const fz=p.style.fontSize||"";
+  const segsAll=ttsExtractSegments(rawHtml,true);
+  const segsLine=ttsExtractSegments(rawHtml,false);
+  if(!segsAll.length)return;
+  const row=document.createElement("div");
+  row.className="tts-line";
+  const btn=document.createElement("button");
+  btn.type="button";btn.className="tts-play";btn.title="重播此段配音";btn.textContent="▶";
+  btn.onclick=e=>{
+   e.stopPropagation();
+   ttsUnlock();
+   const cfg=ttsCfg();
+   const segs=ttsExtractSegments(rawHtml,cfg.readNarr);
+   ttsSpeakSegments(segs.length?segs:(segsLine.length?segsLine:segsAll),w,pt,true);
+  };
+  const txt=document.createElement("div");
+  txt.className="tts-txt";
+  if(color)txt.style.color=color;
+  if(fz)txt.style.fontSize=fz;
+  txt.innerHTML=rawHtml;
+  row.appendChild(btn);row.appendChild(txt);
+  p.replaceWith(row);
+ });
+}
+function ttsBuildHeader(hdrHtml,w,pt,storyHtml){
+ const bar=document.createElement("div");
+ bar.className="harem-hdr harem-hdr-bar";
+ const sp=document.createElement("span");
+ sp.innerHTML=hdrHtml;
+ const btn=document.createElement("button");
+ btn.type="button";btn.className="tts-spk";
+ const syncBtn=()=>{
+  const on=ttsIsEnabled();
+  const hasZh=ttsRefreshVoices().length>0;
+  btn.textContent=on?"🔊":"🔇";
+  btn.classList.toggle("off",!on);
+  btn.title=hasZh?(on?"關閉後宮配音":"開啟後宮配音"):"裝置未偵測到中文語音";
+ };
+ syncBtn();
+ btn.onclick=e=>{
+  e.stopPropagation();
+  ttsUnlock();
+  const vs=ttsRefreshVoices();
+  if(!vs.length){toast("裝置未偵測到中文語音，無法開啟配音");syncBtn();return}
+  const cfg=ttsCfg();
+  cfg.enabled=!ttsIsEnabled();
+  ttsSaveCfg(cfg);
+  syncBtn();
+  if(cfg.enabled)ttsSpeakHtml(storyHtml,w,pt,false);
+  else ttsStop();
+ };
+ bar.appendChild(sp);bar.appendChild(btn);
+ return bar;
+}
+async function haremVoiceSettingsView(){
+ ttsInit();
+ const vs=ttsRefreshVoices();
+ const cfg=ttsCfg();
+ const box=document.createElement("div");
+ box.style.cssText="font-size:12px;line-height:1.5";
+ const hasZh=vs.length>0;
+ const noteHtml=hasZh
+  ?'<div class="tts-note">已偵測到 <b>'+vs.length+'</b> 個中文語音。系統會優先指派不同女聲給旁白與 8 種性格；若可用語音較少，會以音調與語速區分各性格。</div>'
+  :'<div class="tts-note" style="color:#f99">未偵測到中文語音（zh-TW / zh-CN / zh-HK），配音已自動關閉。請在手機系統設定下載中文語音後重新整理。</div>';
+ box.innerHTML=noteHtml
+  +'<div class="tts-set-row"><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="vEn"'+(ttsIsEnabled()?' checked':'')+(hasZh?'':' disabled')+'> <b>開啟侍寢配音</b></label>'
+  +'<label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="vNarr"'+(cfg.readNarr?' checked':'')+'> <b>朗讀旁白</b></label></div>'
+  +'<div class="tts-set-row"><span>音量 <b id="vVolVal">'+Math.round(cfg.vol*100)+'%</b></span><input type="range" id="vVol" min="0" max="1" step="0.05" value="'+cfg.vol+'"></div>'
+  +'<div class="tts-set-row"><span>語速倍率 <b id="vSpdVal">'+cfg.speed.toFixed(2)+'×</b></span><input type="range" id="vSpd" min="0.7" max="1.4" step="0.05" value="'+cfg.speed+'"></div>'
+  +'<div class="tts-set-row"><span><b>旁白</b> <span style="opacity:.7">(冷靜低柔)</span></span><select id="vNarrSel"></select><button type="button" class="tts-play" id="vNarrTry">▶</button></div>'
+  +'<div style="margin:6px 0 3px;color:#ffd77a;font-weight:700">八種性格語音指派（預設自動輪配）</div>'
+  +'<div id="vTypeRows" style="max-height:36vh;overflow-y:auto"></div>';
+
+ const fillSel=(sel,role,curVal)=>{
+  sel.innerHTML="";
+  const autoV=ttsAutoVoiceFor(role);
+  const opt0=document.createElement("option");
+  opt0.value="";
+  opt0.textContent="自動（"+(autoV?(autoV.name+" / "+autoV.lang):"無")+"）";
+  sel.appendChild(opt0);
+  vs.forEach(v=>{
+   const o=document.createElement("option");
+   o.value=v.voiceURI||v.name;
+   o.textContent=v.name+" ("+v.lang+")";
+   sel.appendChild(o);
+  });
+  sel.value=curVal||"";
+ };
+ const narrSel=box.querySelector("#vNarrSel");
+ fillSel(narrSel,"narr",cfg.narrVoice);
+ narrSel.onchange=()=>{cfg.narrVoice=narrSel.value;ttsSaveCfg(cfg)};
+ box.querySelector("#vNarrTry").onclick=()=>{
+  ttsUnlock();
+  ttsSpeakSegments([{type:"narr",text:"暖閣檀香嫋嫋，紅燭搖曳生姿。"}],null,"溫婉",true);
+ };
+
+ box.querySelector("#vEn").onchange=e=>{cfg.enabled=e.target.checked;ttsSaveCfg(cfg);if(!cfg.enabled)ttsStop()};
+ box.querySelector("#vNarr").onchange=e=>{cfg.readNarr=e.target.checked;ttsSaveCfg(cfg)};
+ box.querySelector("#vVol").oninput=e=>{cfg.vol=+e.target.value;box.querySelector("#vVolVal").textContent=Math.round(cfg.vol*100)+"%";ttsSaveCfg(cfg)};
+ box.querySelector("#vSpd").oninput=e=>{cfg.speed=+e.target.value;box.querySelector("#vSpdVal").textContent=cfg.speed.toFixed(2)+"×";ttsSaveCfg(cfg)};
+
+ const trEl=box.querySelector("#vTypeRows");
+ TTS_TYPES.forEach(pt=>{
+  const pr=TTS_PROFILES[pt];
+  const row=document.createElement("div");
+  row.className="tts-set-row";
+  row.innerHTML='<span><b>'+pt+'</b> <span style="opacity:.7;font-size:10px">調'+pr.p.toFixed(2)+' 速'+pr.r.toFixed(2)+'</span></span>';
+  const sel=document.createElement("select");
+  fillSel(sel,pt,cfg.typeVoices[pt]||"");
+  sel.onchange=()=>{cfg.typeVoices[pt]=sel.value;ttsSaveCfg(cfg)};
+  const tryBtn=document.createElement("button");
+  tryBtn.type="button";tryBtn.className="tts-play";tryBtn.textContent="▶";tryBtn.title="試聽"+pt;
+  tryBtn.onclick=()=>{
+   ttsUnlock();
+   ttsSpeakSegments([{type:"line",text:"主公來了？今夜可不許走喔。"}],{n:pt},pt,true);
+  };
+  row.appendChild(sel);row.appendChild(tryBtn);
+  trEl.appendChild(row);
+ });
+
+ await modal("後宮・配音設定",box,[{t:"完成",v:1,cls:"pri"}]);
+ ttsStop();
+}
+async function askSceneStep(title,hdr,storyHtml,opts,autoMode,w,pt){
  if(autoMode){
   const good=opts.filter(o=>(o.f||0)>=0);
   const pick=(good.length?good:opts)[ri(0,(good.length?good:opts).length-1)];
   return pick;
  }
  const box=document.createElement("div");
- box.innerHTML='<div class="harem-hdr">'+hdr+'</div><div class="harem-dlg">'+storyHtml+'</div><div class="harem-opts"></div>';
- const oc=box.querySelector(".harem-opts");
+ const hdrEl=ttsBuildHeader(hdr,w,pt,storyHtml);
+ const dlgEl=document.createElement("div");
+ dlgEl.className="harem-dlg";
+ dlgEl.innerHTML=storyHtml;
+ ttsEnhanceDlg(dlgEl,w,pt);
+ const oc=document.createElement("div");
+ oc.className="harem-opts";
+ box.appendChild(hdrEl);box.appendChild(dlgEl);box.appendChild(oc);
  return new Promise(res=>{
   opts.forEach((op,idx)=>{
    const b=document.createElement("button");
    b.type="button";b.className="harem-opt";
    b.textContent=(idx+1)+". "+op.l;
-   b.onclick=()=>{modal.close(op)};
+   b.onclick=()=>{ttsUnlock();ttsStop();modal.close(op)};
    oc.appendChild(b);
   });
-  modal(title,box,[]).then(v=>res(v||opts[0]));
+  ttsSpeakHtml(storyHtml,w,pt,false);
+  modal(title,box,[]).then(v=>{ttsStop();res(v||opts[0])});
  });
 }
 function pickSampleOpts(pool,k,w,rival){
@@ -957,7 +1325,7 @@ async function runAttendScene(w,autoMode){
  if(w.hurt>0){
   const hurtStory=curHtml+"<p>"+say("想起上回主公語氣略重，她今日神色仍帶著三分幽怨冷淡，偏頭不看你，卻又暗暗等著你來哄。")+"</p>";
   const hOpts=pickSampleOpts(HAREM_SCENES.hurtOpts,4,w,rivalNm);
-  const op=await askSceneStep(title,hdr(),hurtStory,hOpts,autoMode);
+  const op=await askSceneStep(title,hdr(),hurtStory,hOpts,autoMode,w,pt);
   curHtml="<p>"+applyOpt(op)+"</p>";
  }else if(jr){
   const jPool=Array.isArray(V.jeal[jr.lvl])?V.jeal[jr.lvl]:[V.jeal[jr.lvl]];
@@ -965,13 +1333,13 @@ async function runAttendScene(w,autoMode){
   const ji=pickUnused(jPool,w.used[jKey]);
   const jStory=curHtml+"<p>"+say(jPool[ji])+"</p>";
   const jOpts=pickSampleOpts(HAREM_SCENES.jealOpts,4,w,jr.rival.n);
-  const op=await askSceneStep(title,hdr(),jStory,jOpts,autoMode);
+  const op=await askSceneStep(title,hdr(),jStory,jOpts,autoMode,w,pt);
   curHtml="<p>"+applyOpt(op)+"</p>";
  }else if(w.promises.length&&R()<0.55){
   const pr=w.promises.shift();
   const pStory=curHtml+"<p>"+say("她忽然貼近你耳畔，語氣又嬌又媚：「主公可還記得，先前曾親口許諾『"+pr+"』？今夜{S}可要來向主公討債了。」")+"</p>";
   const pOpts=pickSampleOpts(HAREM_SCENES.promOpts,4,w,rivalNm);
-  const op=await askSceneStep(title,hdr(),pStory,pOpts,autoMode);
+  const op=await askSceneStep(title,hdr(),pStory,pOpts,autoMode,w,pt);
   curHtml="<p>"+applyOpt(op)+"</p>";
  }
 
@@ -984,7 +1352,7 @@ async function runAttendScene(w,autoMode){
   const Vlist=A.variants||[A];
   const AV=Vlist[ri(0,Vlist.length-1)];
   const aStory=curHtml+'<p><b style="color:#ffd77a">【'+A.t+'】</b>'+say(AV.n)+"</p>";
-  const op=await askSceneStep(title,hdr(),aStory,AV.opts,autoMode);
+  const op=await askSceneStep(title,hdr(),aStory,AV.opts,autoMode,w,pt);
   curHtml="<p>"+applyOpt(op)+"</p>";
   w.arc=curArc+1;
  }
@@ -996,11 +1364,11 @@ async function runAttendScene(w,autoMode){
   const ti=pickUnused(HAREM_SCENES.topics,w.used.t);
   const T=HAREM_SCENES.topics[ti];
   chosenT.push(T.id);
-  const op1=await askSceneStep(title,hdr(),curHtml+"<p>"+say(T.n1)+"</p>",T.o1,autoMode);
+  const op1=await askSceneStep(title,hdr(),curHtml+"<p>"+say(T.n1)+"</p>",T.o1,autoMode,w,pt);
   const r1=applyOpt(op1);
   const br=op1.b||0;
   const n2txt=T.n2[br]||T.n2[0];
-  const op2=await askSceneStep(title,hdr(),"<p>"+r1+"</p><p>"+say(n2txt)+"</p>",T.o2,autoMode);
+  const op2=await askSceneStep(title,hdr(),"<p>"+r1+"</p><p>"+say(n2txt)+"</p>",T.o2,autoMode,w,pt);
   curHtml="<p>"+applyOpt(op2)+"</p>";
  }
  w.lastTopic=chosenT[chosenT.length-1]||w.lastTopic;
@@ -1017,7 +1385,7 @@ async function runAttendScene(w,autoMode){
  w.used[swUsedKey]=w.used[swUsedKey]||[];
  const si=pickUnused(swPool,w.used[swUsedKey]);
  const swOpts=pickSampleOpts(HAREM_SCENES.sonOpts,4,w,rivalNm);
- const swOp=await askSceneStep(title,hdr(),curHtml+"<p>"+say(swPool[si])+"</p>",swOpts,autoMode);
+ const swOp=await askSceneStep(title,hdr(),curHtml+"<p>"+say(swPool[si])+"</p>",swOpts,autoMode,w,pt);
  const swResp=applyOpt(swOp);
 
  // 6) Sensual non-graphic closing & tender dawn aftermath
@@ -1029,7 +1397,17 @@ async function runAttendScene(w,autoMode){
  const closeText=say(V.close[ci]);
  const dawnText=(V.dawn&&V.dawn.length)?say(V.dawn[di]):"";
  if(!autoMode){
-  await modal(title,'<div class="harem-hdr">'+hdr()+"　（本次寵愛 "+(favDelta>=0?"+":"")+favDelta+'）</div><div class="harem-dlg"><p>'+swResp+"</p><p>"+closeText+"</p>"+(dawnText?'<p style="color:#ffd77a">'+dawnText+"</p>":"")+"</div>",[{t:"晨起辭別",v:1,cls:"pri"}]);
+  const closeHtml="<p>"+swResp+"</p><p>"+closeText+"</p>"+(dawnText?'<p style="color:#ffd77a">'+dawnText+"</p>":"");
+  const cBox=document.createElement("div");
+  cBox.appendChild(ttsBuildHeader(hdr()+"　（本次寵愛 "+(favDelta>=0?"+":"")+favDelta+"）",w,pt,closeHtml));
+  const cDlg=document.createElement("div");
+  cDlg.className="harem-dlg";
+  cDlg.innerHTML=closeHtml;
+  ttsEnhanceDlg(cDlg,w,pt);
+  cBox.appendChild(cDlg);
+  ttsSpeakHtml(closeHtml,w,pt,false);
+  await modal(title,cBox,[{t:"晨起辭別",v:1,cls:"pri"}]);
+  ttsStop();
  }
  return{favDelta,sig,transcript};
 }
@@ -1429,6 +1807,7 @@ async function haremView(){
    +'<button type="button" id="hRankNow">立即自動排位</button>'
    +'<button type="button" id="hKids">子嗣一覽（'+(G.children||[]).length+'）</button>'
    +'<button type="button" id="hGrid">侍寢總表</button>'
+   +'<button type="button" id="hVoice">🔊 配音設定</button>'
    +'</div>'
    +(marryOk?'':'<div style="font-size:11px;color:#f99;margin-bottom:4px">※ 無法娶妻納妾：'+marryDis+'</div>')
    +'<div class="harem-togs">'
@@ -1436,16 +1815,19 @@ async function haremView(){
    +'<label><input type="checkbox" id="tAutoRk"'+(H.autoRank?' checked':'')+'> 自動排位</label>'
    +'<label><input type="checkbox" id="tKeepQ"'+(H.keepQueen?' checked':'')+'> 保留皇后</label>'
    +'<label><input type="checkbox" id="tNoPop"'+(H.noPopup?' checked':'')+'> 關閉侍寢彈窗</label>'
+   +'<label><input type="checkbox" id="tTts"'+(ttsIsEnabled()?' checked':'')+'> 侍寢配音</label>'
    +'</div>'
    +'<div id="hList" style="max-height:46vh;overflow-y:auto"></div>';
   box.querySelector("#tAutoAt").onchange=e=>{H.autoAttend=e.target.checked};
   box.querySelector("#tAutoRk").onchange=e=>{H.autoRank=e.target.checked;if(H.autoRank){haremAutoRank(true);modal.close({a:"refresh"})}};
   box.querySelector("#tKeepQ").onchange=e=>{H.keepQueen=e.target.checked};
   box.querySelector("#tNoPop").onchange=e=>{H.noPopup=e.target.checked};
+  box.querySelector("#tTts").onchange=e=>{ttsUnlock();if(e.target.checked&&!ttsRefreshVoices().length){e.target.checked=false;toast("裝置未偵測到中文語音");return}const c=ttsCfg();c.enabled=e.target.checked;ttsSaveCfg(c);if(!c.enabled)ttsStop()};
   box.querySelector("#hMarry").onclick=()=>modal.close({a:"marry"});
   box.querySelector("#hRankNow").onclick=()=>{haremAutoRank(false);modal.close({a:"refresh"})};
   box.querySelector("#hKids").onclick=()=>modal.close({a:"kids"});
   box.querySelector("#hGrid").onclick=()=>modal.close({a:"grid"});
+  box.querySelector("#hVoice").onclick=()=>modal.close({a:"voice"});
   const hl=box.querySelector("#hList");
   const sorted=H.w.slice().sort((a,b)=>a.slot-b.slot);
   if(!sorted.length){
@@ -1479,7 +1861,7 @@ async function haremView(){
     }else{
      hs.innerHTML='<span style="opacity:.55">尚無子嗣</span>';
     }
-    row.querySelector(".bAt").onclick=()=>modal.close({a:"attend",w});
+    row.querySelector(".bAt").onclick=()=>{ttsUnlock();modal.close({a:"attend",w})};
     row.querySelector(".bTi").onclick=()=>modal.close({a:"title",w});
     row.querySelector(".bBi").onclick=()=>modal.close({a:"bio",w});
     hl.appendChild(row);
@@ -1490,6 +1872,7 @@ async function haremView(){
   if(act.a==="marry")await haremMarryView();
   else if(act.a==="kids")await haremChildrenView();
   else if(act.a==="grid")await haremOverallGridView();
+  else if(act.a==="voice")await haremVoiceSettingsView();
   else if(act.a==="attend")await doAttend(act.w,false);
   else if(act.a==="title")await haremTitleView(act.w);
   else if(act.a==="bio")await haremBioView(act.w);
@@ -1508,7 +1891,7 @@ const schPinned=o=>!!(o&&o.f==0&&isLord(o)&&schIn(o)); /* 主公在太學：任�
 function schDrop(o){const S=schState();Object.keys(S.cls).forEach(id=>{const K=S.cls[id];if(K.t===o.id){delete S.cls[id];logMsg(`${C(+id).n}太學：教席${o.n}離城，本班解散`)}else if(K.students.includes(o.id)){K.students=K.students.filter(x=>x!==o.id);if(!K.students.length)delete S.cls[id]}})}
 function schRole(o){for(const[,K]of schAll()){if(o.id===K.t)return"教席";if(K.students.includes(o.id))return"弟子"}return null}
 function schIn(o){return !!schRole(o)}
-function schBusy(){schAll().forEach(([,K])=>{O(K.t).done=true;K.students.forEach(id=>O(id).done=true)})}
+function schBusy(){schAll().forEach(([,K])=>{useAct(O(K.t),true);K.students.forEach(id=>useAct(O(id),true))})}
 function schoolTick(rep){schClean();const XS=schState().xp;schAll().forEach(([c,S])=>{const t=O(S.t),k=S.sk,nm=SKN[k];rep.push(`🎓 ${c.n}太學：${nm}課・教席${t.n}（${nm}${t[k]}）`);const grad=[];let taught=0;S.students.forEach(id=>{const s=O(id),capK=baseStatCap(s,k),lim=schLim(t,k,s);if(schB(s,k)>=lim){grad.push(id);rep.push(`　🎓 弟子${s.n} 已至${lim>=t[k]?"教席水平":`原始值上限${capK}`}，畢業`);return}if(c.gold<100){rep.push(`　${s.n} 束脩不足（需金100），本旬停課`);return}c.gold-=100;const g=schXp(t[k],schB(s,k));const X=XS[s.id]||(XS[s.id]={});X[k]=(X[k]||0)+g;let up="";while(X[k]>=100&&schB(s,k)<lim){X[k]-=100;s[k]++;up=`<b style="color:#ffd77a">${nm}升至${schB(s,k)}！</b>`}if(schB(s,k)>=lim)X[k]=Math.min(X[k],99);const sxe=gainExp(s,XP.schStu,s[k]);taught++;rep.push(`　弟子${s.n}（${nm}原始${schB(s,k)}）・本旬課業+${g}（${X[k]}/100）・品級經驗+${sxe}・束脩金100${up?"・"+up:""}${g?"":"・教席不高於弟子，無法教授"}`);if(schB(s,k)>=lim){grad.push(id);rep.push(`　🎓 弟子${s.n} 已至${lim>=t[k]?"教席水平":`原始值上限${capK}`}，畢業`)}});if(taught){const txe=gainExp(t,XP.schTea+XP.schTeaBonus*taught,t[k]);rep.push(`　教席${t.n} 授業${taught}人・品級經驗+${txe}`)}if(grad.length){S.students=S.students.filter(id=>!grad.includes(id));if(!S.students.length){schClear(S);rep.push(`　${c.n}太學弟子皆已畢業，太學無人`)}}});schClean()}
 function schPanelHtml(c){schClean();const S=schCls(c),XS=schState().xp,cap=schCap(c);if(S.t==null)return`<div style="background:#33210f;border-radius:6px;padding:6px 8px">太學 未開課（弟子上限${cap}）</div>`;const t=O(S.t),k=S.sk,nm=SKN[k];return`<div style="background:#33210f;border-radius:6px;padding:6px 8px">太學　${nm}課　教席<b style="color:#ffd77a">${t.n}</b>（${t[k]}）　弟子${S.students.length}/${cap} ${S.students.length?S.students.map(id=>{const s=O(id);return`${s.n}（${(XS[id]||{})[k]||0}/100）`}).join("・"):"—"}</div>`}
 async function schPickT(c,sk,S){const mx=Math.max(0,...S.students.map(id=>schB(O(id),sk)));if(!offsIn(c.id,0).some(o=>!o.done&&o[sk]>=SCH_TMIN&&!S.students.includes(o.id))){toast(`此城沒有${SKN[sk]}≥${SCH_TMIN}的武將（教席需該項能力≥${SCH_TMIN}）`,2500);return null}return pickOffBy(c,`${SKN[sk]}教席（教席需該項能力≥${SCH_TMIN}${S.students.length?`，且須高於弟子最高${mx}`:""}）`,sk,o=>o[sk]<SCH_TMIN?`${SKN[sk]}未達${SCH_TMIN}`:"",o=>o[sk]<SCH_TMIN||S.students.includes(o.id)||(S.students.length&&o[sk]<=mx))}
@@ -1548,7 +1931,7 @@ async function devCmd(c){const dFull=v=>v=="loy"?(c.loy|0)>=100:(c[v]|0)>=devCap
   h+=`<div style="${PCELL}"><b>現況</b>　農${c.agri}・商${c.com}・工${c.ind|0}・防${c.def}（上限${devCap(c,"agri")}）・民忠${c.loy}・訓練${c.train}　金<b style="color:#ffd77a">${c.gold}</b></div>`;
   h+=`<div style="${PCELL}"><b>${nm}</b>　<b style="color:#ffd77a">${cur}</b>/${cap}　看${SKL[sk]}${need?`　需${SKL[sk]}≥${need}`:""}${cur>=cap?"　（已達上限）":""}</div>`;
   let cost=0,gain=0;
-  h+=offs.length?offs.map(o=>{const bad=need&&o[sk]<need,on=sel.has(o.id),g=dvPrev(o,c,t);if(on){cost+=dvCost(o,t);gain+=g}return `<div style="${PCELL}">${PB(on?"✔":"選",(bad?"x":"o:")+o.id,on?"pri":"",bad||cur>=cap)}　<b>${o.n}</b>${(c.devJobs||[]).filter(j=>j.oId===o.id).map(j=>`<span style="background:${j.kind===t?"#2a6":"#a63"};color:#fff;border-radius:3px;padding:0 3px;margin-left:3px;font-size:11px">${TNM[j.kind]||"安撫"}${j.kind===t?"常駐":""}</span>`).join("")}　${SKL[sk]}${o[sk]}　${rkDisp(o)}　金${dvCost(o,t)}${t=="train"?"糧"+trainCost(o).f:""}　${bad?`<span style="color:#f88">不足${need}</span>`:`預計+${g}`}</div>`}).join(""):`<div style="${PCELL}">此城沒有可行動的武將</div>`;
+  h+=offs.length?offs.map(o=>{const bad=need&&o[sk]<need,on=sel.has(o.id),g=dvPrev(o,c,t);if(on){cost+=dvCost(o,t);gain+=g}return `<div style="${PCELL}">${PB(on?"✔":"選",(bad?"x":"o:")+o.id,on?"pri":"",bad||cur>=cap)}　<b>${o.n}</b>${actTxt(o)}${(c.devJobs||[]).filter(j=>j.oId===o.id).map(j=>`<span style="background:${j.kind===t?"#2a6":"#a63"};color:#fff;border-radius:3px;padding:0 3px;margin-left:3px;font-size:11px">${TNM[j.kind]||"安撫"}${j.kind===t?"常駐":""}</span>`).join("")}　${SKL[sk]}${o[sk]}　${rkDisp(o)}　金${dvCost(o,t)}${t=="train"?"糧"+trainCost(o).f:""}　${bad?`<span style="color:#f88">不足${need}</span>`:`預計+${g}`}</div>`}).join(""):`<div style="${PCELL}">此城沒有可行動的武將</div>`;
   const JB=(c.devJobs||[]);h+=`<div style="${PCELL}"><b>常駐</b>　${JB.length?JB.map((j,i)=>{const o=G.offs.find(x=>x.id===j.oId);return `${o?o.n:"?"}→${TNM[j.kind]||"安撫"} ${PB("✕","rm:"+i)}`}).join("　"):"—"}　<span style="opacity:.7">（每旬自動續做，不合格/滿額即解除；✕ 退出）</span>${JB.length?"　"+PB("解散本項","dis1")+" "+PB("解散內政","disall"):""}</div>`;
   h+=`<div style="${PCELL}">已選${sel.size}名　花費金<b style="color:${cost>c.gold?"#f88":"#ffd77a"}">${cost}</b>　預計+${Math.min(gain,Math.max(0,cap-cur))}（成功時）</div><div>${PB("執行","run","pri",!sel.size||cur>=cap)} ${PB("執行並常駐","job","",!sel.size||cur>=cap)} ${PB("⚙統籌・一鍵安排","plan","pri")} ${PB("全選","all",null,cur>=cap)} ${PB("清除","clr")}</div>`;
   box.innerHTML=h;box.querySelectorAll("button[data-a]").forEach(b=>b.onclick=()=>modal.close(b.dataset.a));
@@ -1610,7 +1993,7 @@ async function armCmd(c,t0){let t=t0||"rec",amt=0;const sel=new Set();const TB=[
   h+=`<div style="${PCELL}"><b>現況</b>　兵力${c.troops}・裝備總${gearCap(c)}・兵器${c.arms|0}・弓箭${c.bows|0}・馬${c.horses|0}・工業${c.ind|0}・民忠${c.loy}　金<b style="color:#ffd77a">${c.gold}</b> 糧${c.food}</div>`;
   if(isR)h+=`<div style="${PCELL}"><b>每人上限</b>　${[0,1000,2000,3000,5000].map(n=>PB(n?n+"人":"盡量","a:"+n,n==amt?"pri":"")).join(" ")}　本月城上限剩${recCap(c)}・每250兵民忠-1</div>`;
   let cost=0,food=0,gain=0;
-  h+=offs.length?offs.map(o=>{const on=sel.has(o.id),cs=isR?recCost(o):craftCost(o,c),fd=isR?0:craftFood(o,c,t),g=isR?(amt?Math.min(amt,recYield(o,c)):recYield(o,c)):craftPrev(o,c);if(on){cost+=cs;food+=fd;gain+=g}return `<div style="${PCELL}">${PB(on?"✔":"選","o:"+o.id,on?"pri":"")}　<b>${o.n}</b>${DJB(o)}　${isR?"統率":"智力"}${o[sk]}　金${cs}${fd?` 糧${fd}`:""}　預計+${g}${isR?"":`・單價${(cs/Math.max(1,g)).toFixed(2)}`}</div>`}).join(""):`<div style="${PCELL}">此城沒有可行動的武將</div>`;
+  h+=offs.length?offs.map(o=>{const on=sel.has(o.id),cs=isR?recCost(o):craftCost(o,c),fd=isR?0:craftFood(o,c,t),g=isR?(amt?Math.min(amt,recYield(o,c)):recYield(o,c)):craftPrev(o,c);if(on){cost+=cs;food+=fd;gain+=g}return `<div style="${PCELL}">${PB(on?"✔":"選","o:"+o.id,on?"pri":"")}　<b>${o.n}</b>${actTxt(o)}${DJB(o)}　${isR?"統率":"智力"}${o[sk]}　金${cs}${fd?` 糧${fd}`:""}　預計+${g}${isR?"":`・單價${(cs/Math.max(1,g)).toFixed(2)}`}</div>`}).join(""):`<div style="${PCELL}">此城沒有可行動的武將</div>`;
   h+=`<div style="${PCELL}">已選${sel.size}名　花費金<b style="color:${cost>c.gold?"#f88":"#ffd77a"}">${cost}</b>${food?` 糧<b style="color:${food>c.food?"#f88":"#ffd77a"}">${food}</b>`:""}　預計+${gain}</div><div>${PB("執行","run","pri",!sel.size)} ${PB("自動選人","auto","pri")} ${PB("清除","clr")}</div>`;
   box.innerHTML=h;box.querySelectorAll("button[data-a]").forEach(b=>b.onclick=()=>modal.close(b.dataset.a));
   const v=await modal(`軍備・${c.n}`,box,[{t:"關閉",v:null}]);if(!v)break;
@@ -1775,7 +2158,7 @@ async function trCmd(c){
   if(!T)continue;
   const gSel=ks.some(k=>GEAR_K.includes(k)),got=[];
   for(const k of ks){const n=Math.min(amt[k],c[k]|0);if(n<1)continue;c[k]-=n;T[k]=(T[k]|0)+n;if(k=="troops"&&!gSel){const tot=gearCap(c),mv=Math.min(tot,n);if(tot>0)GEAR_K.forEach(g=>{const m=Math.min(c[g]|0,Math.floor(mv*(c[g]|0)/tot));c[g]-=m;T[g]=(T[g]|0)+m})}got.push(KS.find(q=>q[0]==k)[1]+n)}
-  fixGear(c);o.done=true;toast(`${o.n} 已輸送至${T.n}：${got.join("・")}`);render();
+  fixGear(c);useAct(o);toast(`${o.n} 已輸送至${T.n}：${got.join("・")}`);render();
   break;
  }render()}
 async function schoolCmd(c){schClean();let S=schCls(c);const XS=schState().xp;let selK=S.sk||"z";
@@ -1791,9 +2174,9 @@ async function schoolCmd(c){schClean();let S=schCls(c);const XS=schState().xp;le
   const v=await modal(`太學・${c.n}`,box,[{t:"關閉",v:null}]);if(!v)break;
   if(v=="end"){schClear(S);delete schState().cls[c.id];toast("太學已解散（經驗保留）");continue}
   if(v.startsWith("out:")){const id=+v.slice(4)||v.slice(4);S.students=S.students.filter(x=>String(x)!==String(id));const n=(G.offs.find(o=>String(o.id)===String(id))||{}).n;if(!S.students.length)schClear(S);toast(`${n} 退學（經驗保留）`);continue}
-  if(v.startsWith("sk:")){const nk=v.slice(3);if(nk==k)continue;if(!has){selK=nk;continue}const nt=await schPickT(c,nk,S);if(!nt)continue;S.sk=nk;S.t=nt.id;nt.done=true;toast(`太學改${SKN[nk]}課，教席${nt.n}`);continue}
-  if(v=="t"){const nt=await schPickT(c,k,S);if(!nt)continue;S.sk=k;S.t=nt.id;nt.done=true;toast(`太學${SKN[k]}課，教席${nt.n}`);continue}
-  if(v=="in"&&has){if(S.students.length>=cap){toast(`弟子已滿${cap}人`);continue}const st=await pickOffBy(c,`${nm}弟子（教席${t.n}${t[k]}）`,k,o=>schB(o,k)>=baseStatCap(o,k)?`${nm}原始值已達${baseStatCap(o,k)}`:`原始${schB(o,k)}・每旬經驗+${schXp(t[k],schB(o,k))}`,o=>o.id==S.t||S.students.includes(o.id)||schB(o,k)>=schLim(t,k,o));if(!st)continue;S.students.push(st.id);st.done=true;toast(`${st.n} 入太學（每旬金100）`)}
+  if(v.startsWith("sk:")){const nk=v.slice(3);if(nk==k)continue;if(!has){selK=nk;continue}const nt=await schPickT(c,nk,S);if(!nt)continue;S.sk=nk;S.t=nt.id;useAct(nt,true);toast(`太學改${SKN[nk]}課，教席${nt.n}`);continue}
+  if(v=="t"){const nt=await schPickT(c,k,S);if(!nt)continue;S.sk=k;S.t=nt.id;useAct(nt,true);toast(`太學${SKN[k]}課，教席${nt.n}`);continue}
+  if(v=="in"&&has){if(S.students.length>=cap){toast(`弟子已滿${cap}人`);continue}const st=await pickOffBy(c,`${nm}弟子（教席${t.n}${t[k]}）`,k,o=>schB(o,k)>=baseStatCap(o,k)?`${nm}原始值已達${baseStatCap(o,k)}`:`原始${schB(o,k)}・每旬經驗+${schXp(t[k],schB(o,k))}`,o=>o.id==S.t||S.students.includes(o.id)||schB(o,k)>=schLim(t,k,o));if(!st)continue;S.students.push(st.id);useAct(st,true);toast(`${st.n} 入太學（每旬金100）`)}
  }
  schClean();if(S.t!=null&&!S.students.length){schClear(S);toast("無弟子，太學未開課")}render()}
 // ---------- 裝備（兵器・弓箭・馬）＆工房 ----------
@@ -1808,7 +2191,7 @@ function gearDecayTick(rep){G.cities.forEach(c=>{if(c.f<0)return;const tr=c.troo
 const craftPrev=(o,c)=>Math.max(1,Math.round(40*bF(o)*expo(o.z)*cExp(devEff(c,"ind"))));
 const craftCost=(o,c)=>Math.max(1,Math.round(BUDGET[rk(o)]*1.5/Math.sqrt(cExp(devEff(c,"ind")))));
 const craftFood=(o,c,k)=>k=="horses"?Math.max(1,Math.round(craftCost(o,c)*2)):0;
-function doCraft(o,c,k){const cost=craftCost(o,c),food=craftFood(o,c,k);if(c.gold<cost)return`${o.n}：金不足（需${cost}），未製造`;if(food&&c.food<food)return`${o.n}：糧不足（造馬需糧${food}），未製造`;c.gold-=cost;if(food)c.food-=food;o.done=true;if(R()<failP(o.z)){const xe=gainExp(o,XP.fail,o.z);return`<span style="color:#f88">${o.n}（智力${o.z}・金${cost}${food?`・糧${food}`:""}）工房製造${GNM[k]}失敗</span>`+xpT(xe)}const g=craftPrev(o,c);c[k]=(c[k]|0)+g;const xe=gainExp(o,XP.dev,o.z);return`${o.n}（智力${o.z}・工業${c.ind|0}・金${cost}${food?`・糧${food}`:""}・單價${(cost/g).toFixed(2)}）製造${GNM[k]} +${g}（${c[k]}）`+xpT(xe)}
+function doCraft(o,c,k){const cost=craftCost(o,c),food=craftFood(o,c,k);if(c.gold<cost)return`${o.n}：金不足（需${cost}），未製造`;if(food&&c.food<food)return`${o.n}：糧不足（造馬需糧${food}），未製造`;c.gold-=cost;if(food)c.food-=food;useAct(o);if(R()<failP(o.z)){const xe=gainExp(o,XP.fail,o.z);return`<span style="color:#f88">${o.n}（智力${o.z}・金${cost}${food?`・糧${food}`:""}）工房製造${GNM[k]}失敗</span>`+xpT(xe)}const g=craftPrev(o,c);c[k]=(c[k]|0)+g;const xe=gainExp(o,XP.dev,o.z);return`${o.n}（智力${o.z}・工業${c.ind|0}・金${cost}${food?`・糧${food}`:""}・單價${(cost/g).toFixed(2)}）製造${GNM[k]} +${g}（${c[k]}）`+xpT(xe)}
 const scarce=c=>["arms","bows","horses"].sort((a,b)=>(c[a]|0)-(c[b]|0))[0];
 // ---------- 科研：騎＝軍師智+太守統、步＝太守統+別駕政、弓＝軍師智+別駕政；各≥60且≥55+5×等級 ----------
 const TECH_MAX=10,TECH_Z=60; /* 崗位／執行武將能力低於門檻不能科研 */
@@ -1832,22 +2215,22 @@ const techOffSk=ty=>ty=="騎"?"t":ty=="弓"?"z":"t"; /* 執行武將主看對應
 /* 科技開發寶物：勢力內持有者取最高倍率（不疊加），乘在所有科研進度（指令／常駐／戰後）上 */
 function techItemMul(f){if(f==null||f<0||!G||!G.offs)return 1;let m=1;G.offs.forEach(o=>{if(o.dead||o.f!==f||o.st!="serve")return;its(o).forEach(x=>{const d=itemDef(x.n);if(d&&d[1]=="k")m=Math.max(m,d[2]||1)})});return m}
 function techAdd(F,ty,g){techOf(F);const fi=G.factions.indexOf(F);g=Math.max(0,Math.round((+g||0)*techItemMul(fi)));let up=0;F.techXp[ty]=(F.techXp[ty]||0)+g;while(F.tech[ty]<TECH_MAX){const need=techNeed(F.tech[ty]);if(F.techXp[ty]<need)break;F.techXp[ty]-=need;F.tech[ty]++;up++}if(F.tech[ty]>=TECH_MAX)F.techXp[ty]=0;return up}
-function doTech(o,c,ty){const F=G.factions[c.f],lv=techOf(F)[ty];if(lv>=TECH_MAX)return`${TY[ty].n}科研已達上限`;const need=techPostNeedNow(c,ty);if(!techPostOK(c,ty))return`${techPostLabel(c,ty)}不足（${TY[ty].n} Lv${lv}需各≥${need}），不能科研`;const sk=techOffSk(ty),osk=o[sk];const offNeed=techOffNeed(c,ty);if(osk<offNeed)return`${o.n}：${SKN[sk]}${osk}不足${offNeed}，不能科研`;const k=techCost(lv,ty);if(c.gold<k.g||c.food<k.f)return`${o.n}：金糧不足（需金${k.g} 糧${k.f}）`;c.gold-=k.g;c.food-=k.f;o.done=true;const raw=techGain(o),mul=techItemMul(c.f),g=Math.max(1,Math.round(raw*mul)),up=techAdd(F,ty,raw);const xe=gainExp(o,XP.dev,o[sk]);return`${o.n}（${SKN[sk]}${osk}・${techPostLabel(c,ty)}・金${k.g} 糧${k.f}）${TY[ty].n}科研 +${g}${mul>1?`（×${mul}）`:""}（${F.techXp[ty]}/${techNeed(F.tech[ty])}）${up?`<b style="color:#ffd77a">升至Lv${F.tech[ty]}！攻防×${techMul(c.f,ty).toFixed(2)}</b>`:`Lv${F.tech[ty]}`}`+xpT(xe)}
+function doTech(o,c,ty){const F=G.factions[c.f],lv=techOf(F)[ty];if(lv>=TECH_MAX)return`${TY[ty].n}科研已達上限`;const need=techPostNeedNow(c,ty);if(!techPostOK(c,ty))return`${techPostLabel(c,ty)}不足（${TY[ty].n} Lv${lv}需各≥${need}），不能科研`;const sk=techOffSk(ty),osk=o[sk];const offNeed=techOffNeed(c,ty);if(osk<offNeed)return`${o.n}：${SKN[sk]}${osk}不足${offNeed}，不能科研`;const k=techCost(lv,ty);if(c.gold<k.g||c.food<k.f)return`${o.n}：金糧不足（需金${k.g} 糧${k.f}）`;c.gold-=k.g;c.food-=k.f;useAct(o);const raw=techGain(o),mul=techItemMul(c.f),g=Math.max(1,Math.round(raw*mul)),up=techAdd(F,ty,raw);const xe=gainExp(o,XP.dev,o[sk]);return`${o.n}（${SKN[sk]}${osk}・${techPostLabel(c,ty)}・金${k.g} 糧${k.f}）${TY[ty].n}科研 +${g}${mul>1?`（×${mul}）`:""}（${F.techXp[ty]}/${techNeed(F.tech[ty])}）${up?`<b style="color:#ffd77a">升至Lv${F.tech[ty]}！攻防×${techMul(c.f,ty).toFixed(2)}</b>`:`Lv${F.tech[ty]}`}`+xpT(xe)}
 // 內政效果＝能力指數÷難度（×資金÷50）；資金(品級決定)同時是花費與效果倍率；多人執行時逐一套用、每人重新計算難度
 /* 內政效果＝基準×(資金/50)×2^((能力-50)/30)÷難度；品級越高花費與效果同步提高（一品3倍） */
 const bF=o=>BUDGET[rk(o)]/50;
 const devNorm=(v,cap=DEV_MAX)=>(+v||0)*(999/Math.max(1,cap||999));
 function devPrev(o,c,t){if(t=="loy")return Math.max(1,Math.round(8*bF(o)*expo(o.m)/Math.pow(2,(c.loy-60)/40)));const cur=c[t]|0,cap=devCap(c,t),eq=devNorm(cur,cap),tail=cur>=1000?.6:1;return Math.max(1,Math.round(14*bF(o)*expo(t=="def"?o.w:isInd(t)?o.z:o.p)*tail/(cExp(eq)*1.5)))} /* 難度按比例；大都會不放大收益，破千後×0.6慢磨 */
 const devNeedSk=(cur,cap=DEV_MAX)=>{const eq=devNorm(cur,cap);return eq>=800?95:eq>=700?85:0}; /* 依比例門檻（999制下≥700/800→普通城701/801、大都會841/961） */
-function doDev(o,c,t){const cost=BUDGET[rk(o)];const nm=TNM[t];const cap=devCap(c,t);if(c[t]>=cap)return`${o.n}：${nm}已達上限`;const sk=t=="def"?"武力":t=="loy"?"魅力":isInd(t)?"智力":"政治",st=t=="def"?o.w:t=="loy"?o.m:isInd(t)?o.z:o.p;if(t!="loy"){const need=devNeedSk(c[t]|0,cap);if(need&&st<need)return`${o.n}：${nm}${c[t]}需${sk}≥${need}（現${st}），未執行`}if(c.gold<cost)return`${o.n}：金不足（需${cost}），未執行`;c.gold-=cost;o.done=true;if(R()<failP(st)){const l=Math.max(1,Math.round(devPrev(o,c,t)*.5));c[t]=Math.max(0,c[t]-l);const xe=gainExp(o,XP.fail,st); /* 失敗也得經驗 */return`<span style="color:#f88">${o.n}（${sk}${st}・資金${cost}）${t=="loy"?"安撫":"開發"}失敗！處置失當，${nm} −${l}（${c[t]}）</span>`+xpT(xe)}const g=Math.min(cap-c[t],devPrev(o,c,t));c[t]+=g;const xe=gainExp(o,t=="loy"?XP.loy:XP.dev,st);return`${o.n}（${rkDisp(o)}・${sk}${st}・資金${cost}）${t=="loy"?"安撫":"開發"}${nm} +${g}（${c[t]}）`+xpT(xe)}
+function doDev(o,c,t){const cost=BUDGET[rk(o)];const nm=TNM[t];const cap=devCap(c,t);if(c[t]>=cap)return`${o.n}：${nm}已達上限`;const sk=t=="def"?"武力":t=="loy"?"魅力":isInd(t)?"智力":"政治",st=t=="def"?o.w:t=="loy"?o.m:isInd(t)?o.z:o.p;if(t!="loy"){const need=devNeedSk(c[t]|0,cap);if(need&&st<need)return`${o.n}：${nm}${c[t]}需${sk}≥${need}（現${st}），未執行`}if(c.gold<cost)return`${o.n}：金不足（需${cost}），未執行`;c.gold-=cost;useAct(o);if(R()<failP(st)){const l=Math.max(1,Math.round(devPrev(o,c,t)*.5));c[t]=Math.max(0,c[t]-l);const xe=gainExp(o,XP.fail,st); /* 失敗也得經驗 */return`<span style="color:#f88">${o.n}（${sk}${st}・資金${cost}）${t=="loy"?"安撫":"開發"}失敗！處置失當，${nm} −${l}（${c[t]}）</span>`+xpT(xe)}const g=Math.min(cap-c[t],devPrev(o,c,t));c[t]+=g;const xe=gainExp(o,t=="loy"?XP.loy:XP.dev,st);return`${o.n}（${rkDisp(o)}・${sk}${st}・資金${cost}）${t=="loy"?"安撫":"開發"}${nm} +${g}（${c[t]}）`+xpT(xe)}
 // 徵兵：一品・統率100・民忠100 每次最多5000；×品級係數4^((品級-9)/9)(不入流0.25→一品1,指數)；費用＝資金×4(不入流200→一品400,線性)×2^((統率-100)/30)×2^((民忠-100)/50)；並受每月人口1.5%上限
 const recYield=(o,c)=>Math.round(5000*Math.pow(4,(rk(o)-9)/9)*Math.pow(2,(cl(o.t,1,110)-100)/30)*Math.pow(2,(c.loy-100)/50));
 const recCost=o=>Math.round(BUDGET[rk(o)]*4*.7);
 const recPrev=(o,c,a)=>Math.max(0,Math.min(a||99999,recYield(o,c),recCap(c)));
-function doRec(o,c,a){const raw=recPrev(o,c,a);const got=Math.min(raw,Math.max(0,gearCap(c)-c.troops));const rc=recCost(o);if(raw>=1&&got<1)return`${o.n}：兵器・弓箭・馬不足（裝備${gearCap(c)}／兵${c.troops}），請先到工房製造`;if(c.gold<rc)return`${o.n}：金不足（需${rc}），未徵兵`;if(got<1)return`${o.n}：本月徵兵已達上限（人口1.5%）或民忠不足，未徵兵`;c.gold-=rc;c.pop-=got;c._rn+=got;c.train=Math.round((c.train*c.troops+20*got)/(c.troops+got));c.troops+=got;c.loy=Math.max(0,c.loy-Math.max(1,Math.round(got/250)));o.done=true;const xe=gainExp(o,Math.min(XP.recMax,XP.recBase+got/100),o.t);return`${o.n}（統率${o.t}・民忠${c.loy}）徵得 ${got} 兵（兵力${c.troops}）${got<raw?"・裝備不足僅徵"+got:""}`+xpT(xe)}
+function doRec(o,c,a){const raw=recPrev(o,c,a);const got=Math.min(raw,Math.max(0,gearCap(c)-c.troops));const rc=recCost(o);if(raw>=1&&got<1)return`${o.n}：兵器・弓箭・馬不足（裝備${gearCap(c)}／兵${c.troops}），請先到工房製造`;if(c.gold<rc)return`${o.n}：金不足（需${rc}），未徵兵`;if(got<1)return`${o.n}：本月徵兵已達上限（人口1.5%）或民忠不足，未徵兵`;c.gold-=rc;c.pop-=got;c._rn+=got;c.train=Math.round((c.train*c.troops+20*got)/(c.troops+got));c.troops+=got;c.loy=Math.max(0,c.loy-Math.max(1,Math.round(got/250)));useAct(o);const xe=gainExp(o,Math.min(XP.recMax,XP.recBase+got/100),o.t);return`${o.n}（統率${o.t}・民忠${c.loy}）徵得 ${got} 兵（兵力${c.troops}）${got<raw?"・裝備不足僅徵"+got:""}`+xpT(xe)}
 // 訓練花費：依品級線性 金20→60、糧40→120（不入流→一品）；效果仍看武力
 const trainCost=o=>({g:Math.round(20+40*rk(o)/9),f:Math.round(40+80*rk(o)/9)});
-function doTrain(o,c){const tc=trainCost(o);if(c.gold<tc.g||c.food<tc.f)return`${o.n}：金糧不足（需金${tc.g}・糧${tc.f}），未訓練`;c.gold-=tc.g;c.food-=tc.f;if(R()<failP(o.w)){const l=Math.max(1,Math.round(trainGain(o.w)*.5));c.train=Math.max(0,c.train-l);o.done=true;const xe=gainExp(o,XP.fail,o.w); /* 失敗也得經驗 */return`<span style="color:#f88">${o.n}（武力${o.w}）訓練失敗！操練失序，訓練 −${l}（訓練度${c.train}）</span>`+xpT(xe)}const old=c.train;c.train=Math.min(100,c.train+trainGain(o.w));o.done=true;const xe=gainExp(o,c.train>old?XP.train:XP.fail,o.w);return`${o.n}（武力${o.w}）訓練 +${c.train-old}（訓練度${c.train}）`+xpT(xe)}
+function doTrain(o,c){const tc=trainCost(o);if(c.gold<tc.g||c.food<tc.f)return`${o.n}：金糧不足（需金${tc.g}・糧${tc.f}），未訓練`;c.gold-=tc.g;c.food-=tc.f;if(R()<failP(o.w)){const l=Math.max(1,Math.round(trainGain(o.w)*.5));c.train=Math.max(0,c.train-l);useAct(o);const xe=gainExp(o,XP.fail,o.w); /* 失敗也得經驗 */return`<span style="color:#f88">${o.n}（武力${o.w}）訓練失敗！操練失序，訓練 −${l}（訓練度${c.train}）</span>`+xpT(xe)}const old=c.train;c.train=Math.min(100,c.train+trainGain(o.w));useAct(o);const xe=gainExp(o,c.train>old?XP.train:XP.fail,o.w);return`${o.n}（武力${o.w}）訓練 +${c.train-old}（訓練度${c.train}）`+xpT(xe)}
 const searchP=z=>cl(.4*expo(z),.05,.95); // 發現率：智力每30點翻倍（30=25%、50=40%、70=63%、90+=95%）
 const nowM=()=>G.year*12+G.month;
 const foodUse=c=>Math.ceil((c.troops+(c.wound||0)*.5+(c.horses|0)*2)/180*2.6); /* 馬耗糧＝兵×2 */
@@ -1861,7 +2244,7 @@ function woundNeglectTick(){ /* 城內無智≥80：傷員每旬約15%不治身�
 // 回合＝旬（每月上・中・下三旬）。月結項目（俸祿・秋收・新武將）只在每月上旬結算；其餘按月率÷3
 const XUN=["上旬","中旬","下旬"],MNM=["正","二","三","四","五","六","七","八","九","十","十一","十二"],SEAS="春夏秋冬";
 const dateStr=(y=G.year,m=G.month,x=G.xun||0)=>`${y}年${SEAS[(m-1)/3|0]}${MNM[m-1]}月${XUN[x]}`;
-function doSearch(o,c){o.done=true;const hid=G.offs.filter(x=>x.st=="hidden"&&x.c==c.id&&!x.dead).sort((a,b)=>(b.t+b.w+b.z+b.p+b.m)-(a.t+a.w+a.z+a.p+a.m));
+function doSearch(o,c){useAct(o);const hid=G.offs.filter(x=>x.st=="hidden"&&x.c==c.id&&!x.dead).sort((a,b)=>(b.t+b.w+b.z+b.p+b.m)-(a.t+a.w+a.z+a.p+a.m));
  const zt=`（智力${o.z}）`;if(hid.length&&R()<Math.min(.98,searchP(o.z)*fame(o.f))){const h=hid[0];h.st="free";h.foundAt=nowM();const xe=gainExp(o,12*SEARCH_XP,o.z,SXP_MIN,SXP_MAX);return`${o.n}${zt} 發現在野武將 <b class="newf">${h.n}</b>（統${h.t} 武${h.w} 智${h.z} 政${h.p} 魅${h.m}），可「登用」`+xpT(xe)}
  if(G.items.length&&R()<.12){const iw=n=>{const d=itemDef(n);return d&&d[1]=="k"?1/d[2]:1};let _r=R()*G.items.reduce((s,n)=>s+iw(n),0),_i=0;for(;_i<G.items.length;_i++){_r-=iw(G.items[_i]);if(_r<=0)break}const it=G.items.splice(Math.min(_i,G.items.length-1),1)[0];const d=itemDef(it);G.vault.push(it);const ow=o.f==0?autoEquipFind(it):null;const xe=gainExp(o,18*SEARCH_XP,o.z,SXP_MIN,SXP_MAX);return`${o.n}${zt} 獲得寶物 <b>${it}</b>（${SKN[d[1]]}${itemBonusTxt(d)}），${ow?`已自動交予 <b>${ow.n}</b> 裝備（最適）`:"已存入寶物庫，可於寶物庫→最適分配"}`+xpT(xe)}
  if(R()<findP(o.z)){const xe=gainExp(o,6*SEARCH_XP,o.z,SXP_MIN,SXP_MAX);const r3=R(),rg=Math.min(findRef(o,c),popCap(c)-c.pop);if(r3<1/3&&rg>=1){c.pop+=rg;return`${o.n}${zt} 發現流民 <b>人口 +${rg}</b>（人口${c.pop}）`+xpT(xe)}if(r3<2/3||(r3<1/3&&R()<.5)){const g=findGold(c);c.gold+=g;return`${o.n}${zt} 於城中尋得 <b>金 +${g}</b>（${c.gold}）`+xpT(xe)}const f=findFood(c);c.food+=f;return`${o.n}${zt} 於城中尋得 <b>糧 +${f}</b>（${c.food}）`+xpT(xe)}
@@ -1875,7 +2258,7 @@ const findFood=c=>Math.max(1,Math.min(Math.round(ri(100,200)*cExp(devEff(c,"agri
 function summary(title,lines){return modal(`${title}（${lines.length}名）`,lines.map(l=>`<div class="orow">${l}</div>`).join(""))}
 function pickOffs(c,title,sk,extra,pre=1,dis){const av=offsIn(c.id,0).filter(o=>!o.done&&!(dis&&dis(o))).sort((a,b)=>b[sk]-a[sk]);const dv=dis?offsIn(c.id,0).filter(o=>!o.done&&dis(o)):[];if(!av.length&&dv.length){toast("金糧不足，無法執行");return Promise.resolve(null)}if(!av.length){toast("此城沒有可行動的武將");return Promise.resolve(null)}
  const sel=new Set();const box=document.createElement("div");const bar=document.createElement("div");bar.className="msbar";
- const rows=av.map(o=>{const b=document.createElement("button");b.className="pick ms";b.innerHTML=`<span class="cb">☐</span><span>${o===av[0]?"<b style=\"color:#ffd77a\">★</b>":""}<b>${o.n}</b> ${SKN[sk]}<b style="color:#ffd77a">${o[sk]}</b></span><small>${extra?extra(o):""}</small>`;b.onclick=()=>{sel.has(o)?sel.delete(o):sel.add(o);upd()};return b});
+ const rows=av.map(o=>{const b=document.createElement("button");b.className="pick ms";b.innerHTML=`<span class="cb">☐</span><span>${o===av[0]?"<b style=\"color:#ffd77a\">★</b>":""}<b>${o.n}</b>${actTxt(o)} ${SKN[sk]}<b style="color:#ffd77a">${o[sk]}</b></span><small>${extra?extra(o):""}</small>`;b.onclick=()=>{sel.has(o)?sel.delete(o):sel.add(o);upd()};return b});
  const cnt=document.createElement("span");cnt.className="mscnt";
  const upd=()=>{rows.forEach((b,i)=>{const on=sel.has(av[i]);b.classList.toggle("on",on);b.querySelector(".cb").textContent=on?"☑":"☐"});cnt.textContent=`已選 ${sel.size}/${av.length}`};
  [["全選",()=>av.forEach(o=>sel.add(o))],["最適",()=>{sel.clear();const best=av[0][sk];av.filter(o=>o[sk]>=Math.max(65,best-15)).forEach(o=>sel.add(o));if(!sel.size)sel.add(av[0])}],["清除",()=>sel.clear()]].forEach(([t,f])=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>{f();upd()};bar.appendChild(b)});
@@ -1898,27 +2281,27 @@ function autoTryOne(o,c,opts){ensureAutoCmd(c);
  const canGold=n=>c.gold>=n;const craftK=["arms","bows","horses"].filter(k=>autoOn(c,k));
  const noGoldDev=autoOn(c,"dev")&&!cmdMaxed(c,"開發")&&!canGold(BUDGET[rk(o)]);
  if(autoOn(c,"plot")){ /* 神醫優先（智≥80）：傷員<3000一次全治；其次療傷（智≥50）；再對鄰敵掠奪／離間／煽動 */
-  if((c.wound||0)>0&&o.z>=80){const cost=medCost(o,2);if(canGold(cost)){c.gold-=cost;o.done=true;const w=c.wound|0,amt=medHealPrev(o,c,2),heal=applyWoundHeal(c,amt);const xe=gainExp(o,XP.plot,o.z);logMsg(`${o.n} 於${c.n}神醫 ${heal}`);return autoRep(o,"神醫",`傷員−${heal}→兵力+${heal}（餘${c.wound}${w<3000?"・一次全治":""}）`,"智力",o.z,xe)}}
-  if((c.wound||0)>0&&o.z>=50){const cost=medCost(o,1);if(canGold(cost)){c.gold-=cost;o.done=true;const amt=medHealPrev(o,c,1),heal=applyWoundHeal(c,amt);const xe=gainExp(o,XP.plot,o.z);return autoRep(o,"療傷",`傷員−${heal}→兵力+${heal}（餘${c.wound}）`,"智力",o.z,xe)}}
+  if((c.wound||0)>0&&o.z>=80){const cost=medCost(o,2);if(canGold(cost)){c.gold-=cost;useAct(o);const w=c.wound|0,amt=medHealPrev(o,c,2),heal=applyWoundHeal(c,amt);const xe=gainExp(o,XP.plot,o.z);logMsg(`${o.n} 於${c.n}神醫 ${heal}`);return autoRep(o,"神醫",`傷員−${heal}→兵力+${heal}（餘${c.wound}${w<3000?"・一次全治":""}）`,"智力",o.z,xe)}}
+  if((c.wound||0)>0&&o.z>=50){const cost=medCost(o,1);if(canGold(cost)){c.gold-=cost;useAct(o);const amt=medHealPrev(o,c,1),heal=applyWoundHeal(c,amt);const xe=gainExp(o,XP.plot,o.z);return autoRep(o,"療傷",`傷員−${heal}→兵力+${heal}（餘${c.wound}）`,"智力",o.z,xe)}}
   const foes=adj(c.id).map(C).filter(e=>e.f>=0&&e.f!=0);
   if(foes.length){const needLoot=c.gold<400||c.food<foodUse(c)*6||noGoldDev;
-   if(needLoot&&o.t>=(noGoldDev?45:55)){const t=foes.filter(e=>e.gold>80||e.food>400).sort((a,b)=>(b.gold+b.food)-(a.gold+a.food))[0]||foes.slice().sort((a,b)=>(b.gold+b.food)-(a.gold+a.food))[0];if(t){o.done=true;if(R()<plunderP(o,t)){const sg=Math.min(t.gold,Math.min(220,Math.round(t.gold*(.08+.07*R()))));const sf=Math.min(t.food,Math.min(900,Math.round(t.food*(.08+.07*R()))));t.gold-=sg;t.food-=sf;c.gold+=sg;c.food+=sf;t.loy=Math.max(0,t.loy-ri(1,4));const xe=gainExp(o,XP.plot,o.t);logMsg(`${o.n} 掠奪${t.n} 金${sg}・糧${sf}`);return autoRep(o,"掠奪",`自${t.n} 金+${sg} 糧+${sf}`,"統率",o.t,xe)}const xe=gainExp(o,XP.fail,o.t);return autoRep(o,"掠奪",`對${t.n}失敗`,"統率",o.t,xe)}}
-   if(o.z>=55){const marks=foes.flatMap(e=>offsIn(e.id).filter(x=>x.f==e.f&&!isLord(x)&&x.st=="serve")).sort((a,b)=>a.loy-b.loy||b.z-a.z);if(marks.length&&(o.z>=marks[0].z-5||R()<.55)){const t=marks[0];const cost=plotCost(o,t.f);if(canGold(cost)){c.gold-=cost;o.done=true;if(R()<plotP(o,t)){const d=ri(6,16);t.loy=Math.max(0,t.loy-d);const xe=gainExp(o,XP.plot,o.z);return autoRep(o,"離間",`${t.n} 忠誠−${d}（${t.loy}）`,"智力",o.z,xe)}const xe=gainExp(o,XP.fail,o.z);return autoRep(o,"離間",`${t.n} 拒絕`,"智力",o.z,xe)}}
-    const t=foes.slice().sort((a,b)=>b.troops-a.troops||a.loy-b.loy)[0];const cost2=plotCost(o,t.f);if(canGold(cost2)){c.gold-=cost2;o.done=true;if(R()<stirP(o,t)){const dl=ri(6,15);t.loy=Math.max(0,t.loy-dl);t.troops=Math.round(t.troops*.9);const xe=gainExp(o,XP.plot,o.z);return autoRep(o,"煽動",`${t.n} 民忠−${dl}・兵約九成`,"智力",o.z,xe)}const xe=gainExp(o,XP.fail,o.z);return autoRep(o,"煽動",`對${t.n}失敗`,"智力",o.z,xe)}}}}
- if(autoOn(c,"hire")){const t=G.offs.find(x=>!x.dead&&x.c==c.id&&x.st=="free"&&!x.fired);if(t){o.done=true;if(R()<hireP(o,t)){t.f=0;t.st="serve";t.loy=ri(70,90);recruitRank(t);t.done=true;const xe=gainExp(o,XP.dev,o.m);logMsg(`${t.n} 加入${fname(0)}軍`);return autoRep(o,"登用",`成功招攬${t.n}`,"魅力",o.m,xe)}const xe=gainExp(o,XP.fail,o.m);return autoRep(o,"登用",`招攬${t.n}失敗`,"魅力",o.m,xe)}}
- {const front=adj(c.id).some(j=>C(j).f!=0);const needCraft=craftK.length&&(front||gearCap(c)<c.troops*1.1||craftK.some(k=>(c[k]|0)<c.troops));if(needCraft){const sk=craftK.slice().sort((a,b)=>(c[a]|0)-(c[b]|0))[0];const cc=craftCost(o,c),cf=craftFood(o,c,sk);if(canGold(cc)&&(!cf||c.food>=cf)){const e0=o.exp|0,raw=doCraft(o,c,sk),xe=(o.exp|0)-e0;if(o.done){const g=raw.match(/\+(\d+)/);return autoRep(o,`工房・${GNM[sk]}`,g?`產量+${g[1]}（庫存${c[sk]|0}）`:(raw.includes("失敗")?"製造失敗":"完成"),"智力",o.z,xe)}}}}
- if(autoOn(c,"tech")){const ty=["步","弓","騎"].filter(t=>techLv(c.f,t)<TECH_MAX&&techPostOK(c,t)&&o[techOffSk(t)]>=techOffNeed(c,t)).sort((a,b)=>techLv(c.f,a)-techLv(c.f,b))[0];if(ty){const sk=techOffSk(ty),k=techCost(techLv(c.f,ty),ty);if(canGold(k.g)&&c.food>=k.f){const e0=o.exp|0,raw=doTech(o,c,ty),xe=(o.exp|0)-e0;if(o.done){const g=(raw.match(/科研 \+(\d+)/)||[])[1];return autoRep(o,`科研・${TY[ty].n}`,g?`+${g}・現Lv${techLv(c.f,ty)}`:"完成",SKN[sk],o[sk],xe)}}}}
- if(autoOn(c,"rec")&&recCap(c)>0&&gearCap(c)>c.troops){if(canGold(recCost(o))){const e0=o.exp|0,raw=doRec(o,c,0),xe=(o.exp|0)-e0;if(o.done){const g=(raw.match(/徵得 (\d+)/)||[])[1];return autoRep(o,"徵兵",g?`兵力+${g}（現${c.troops}）`:"完成","統率",o.t,xe)}}}
- if(autoOn(c,"dev")&&c.loy<100&&canGold(BUDGET[rk(o)])){const e0=o.exp|0,old=c.loy;doDev(o,c,"loy");const xe=(o.exp|0)-e0;if(o.done)return autoRep(o,"安撫",`民忠${old}→${c.loy}`,"魅力",o.m,xe)}
- if(autoOn(c,"dev")&&canGold(BUDGET[rk(o)])){const cands=[];if((c.ind|0)<devCap(c,"ind"))cands.push(["ind",o.z,"智力"]);if(c.agri<devCap(c,"agri"))cands.push(["agri",o.p,"政治"]);if(c.com<devCap(c,"com"))cands.push(["com",o.p,"政治"]);if(c.def<devCap(c,"def"))cands.push(["def",o.w,"武力"]);cands.sort((a,b)=>b[1]-a[1]||((c[a[0]]|0)/Math.max(1,devCap(c,a[0])))-((c[b[0]]|0)/Math.max(1,devCap(c,b[0]))));for(const [t,st,sk] of cands){const e0=o.exp|0,old=c[t]|0;doDev(o,c,t);const xe=(o.exp|0)-e0;if(o.done){const d=(c[t]|0)-old;return autoRep(o,`開發・${TNM[t]}`,`${old}→${c[t]}（${d>=0?"+":""}${d}）`,sk,st,xe)}break}}
- if(autoOn(c,"train")&&c.train<100){const tc=trainCost(o);if(canGold(tc.g)&&c.food>=tc.f){const e0=o.exp|0,old=c.train;doTrain(o,c);const xe=(o.exp|0)-e0;if(o.done)return autoRep(o,"訓練",`訓練度${old}→${c.train}`,"武力",o.w,xe)}}
+   if(needLoot&&o.t>=(noGoldDev?45:55)){const t=foes.filter(e=>e.gold>80||e.food>400).sort((a,b)=>(b.gold+b.food)-(a.gold+a.food))[0]||foes.slice().sort((a,b)=>(b.gold+b.food)-(a.gold+a.food))[0];if(t){useAct(o);if(R()<plunderP(o,t)){const sg=Math.min(t.gold,Math.min(220,Math.round(t.gold*(.08+.07*R()))));const sf=Math.min(t.food,Math.min(900,Math.round(t.food*(.08+.07*R()))));t.gold-=sg;t.food-=sf;c.gold+=sg;c.food+=sf;t.loy=Math.max(0,t.loy-ri(1,4));const xe=gainExp(o,XP.plot,o.t);logMsg(`${o.n} 掠奪${t.n} 金${sg}・糧${sf}`);return autoRep(o,"掠奪",`自${t.n} 金+${sg} 糧+${sf}`,"統率",o.t,xe)}const xe=gainExp(o,XP.fail,o.t);return autoRep(o,"掠奪",`對${t.n}失敗`,"統率",o.t,xe)}}
+   if(o.z>=55){const marks=foes.flatMap(e=>offsIn(e.id).filter(x=>x.f==e.f&&!isLord(x)&&x.st=="serve")).sort((a,b)=>a.loy-b.loy||b.z-a.z);if(marks.length&&(o.z>=marks[0].z-5||R()<.55)){const t=marks[0];const cost=plotCost(o,t.f);if(canGold(cost)){c.gold-=cost;useAct(o);if(R()<plotP(o,t)){const d=ri(6,16);t.loy=Math.max(0,t.loy-d);const xe=gainExp(o,XP.plot,o.z);return autoRep(o,"離間",`${t.n} 忠誠−${d}（${t.loy}）`,"智力",o.z,xe)}const xe=gainExp(o,XP.fail,o.z);return autoRep(o,"離間",`${t.n} 拒絕`,"智力",o.z,xe)}}
+    const t=foes.slice().sort((a,b)=>b.troops-a.troops||a.loy-b.loy)[0];const cost2=plotCost(o,t.f);if(canGold(cost2)){c.gold-=cost2;useAct(o);if(R()<stirP(o,t)){const dl=ri(6,15);t.loy=Math.max(0,t.loy-dl);t.troops=Math.round(t.troops*.9);const xe=gainExp(o,XP.plot,o.z);return autoRep(o,"煽動",`${t.n} 民忠−${dl}・兵約九成`,"智力",o.z,xe)}const xe=gainExp(o,XP.fail,o.z);return autoRep(o,"煽動",`對${t.n}失敗`,"智力",o.z,xe)}}}}
+ if(autoOn(c,"hire")){const t=G.offs.find(x=>!x.dead&&x.c==c.id&&x.st=="free"&&!x.fired);if(t){useAct(o);if(R()<hireP(o,t)){t.f=0;t.st="serve";t.loy=ri(70,90);recruitRank(t);useAct(t,true);const xe=gainExp(o,XP.dev,o.m);logMsg(`${t.n} 加入${fname(0)}軍`);return autoRep(o,"登用",`成功招攬${t.n}`,"魅力",o.m,xe)}const xe=gainExp(o,XP.fail,o.m);return autoRep(o,"登用",`招攬${t.n}失敗`,"魅力",o.m,xe)}}
+ {const front=adj(c.id).some(j=>C(j).f!=0);const needCraft=craftK.length&&(front||gearCap(c)<c.troops*1.1||craftK.some(k=>(c[k]|0)<c.troops));if(needCraft){const sk=craftK.slice().sort((a,b)=>(c[a]|0)-(c[b]|0))[0];const cc=craftCost(o,c),cf=craftFood(o,c,sk);if(canGold(cc)&&(!cf||c.food>=cf)){const a0=actsUsed(o),e0=o.exp|0,raw=doCraft(o,c,sk),xe=(o.exp|0)-e0;if(actsUsed(o)>a0){const g=raw.match(/\+(\d+)/);return autoRep(o,`工房・${GNM[sk]}`,g?`產量+${g[1]}（庫存${c[sk]|0}）`:(raw.includes("失敗")?"製造失敗":"完成"),"智力",o.z,xe)}}}}
+ if(autoOn(c,"tech")){const ty=["步","弓","騎"].filter(t=>techLv(c.f,t)<TECH_MAX&&techPostOK(c,t)&&o[techOffSk(t)]>=techOffNeed(c,t)).sort((a,b)=>techLv(c.f,a)-techLv(c.f,b))[0];if(ty){const sk=techOffSk(ty),k=techCost(techLv(c.f,ty),ty);if(canGold(k.g)&&c.food>=k.f){const a0=actsUsed(o),e0=o.exp|0,raw=doTech(o,c,ty),xe=(o.exp|0)-e0;if(actsUsed(o)>a0){const g=(raw.match(/科研 \+(\d+)/)||[])[1];return autoRep(o,`科研・${TY[ty].n}`,g?`+${g}・現Lv${techLv(c.f,ty)}`:"完成",SKN[sk],o[sk],xe)}}}}
+ if(autoOn(c,"rec")&&recCap(c)>0&&gearCap(c)>c.troops){if(canGold(recCost(o))){const a0=actsUsed(o),e0=o.exp|0,raw=doRec(o,c,0),xe=(o.exp|0)-e0;if(actsUsed(o)>a0){const g=(raw.match(/徵得 (\d+)/)||[])[1];return autoRep(o,"徵兵",g?`兵力+${g}（現${c.troops}）`:"完成","統率",o.t,xe)}}}
+ if(autoOn(c,"dev")&&c.loy<100&&canGold(BUDGET[rk(o)])){const a0=actsUsed(o),e0=o.exp|0,old=c.loy;doDev(o,c,"loy");const xe=(o.exp|0)-e0;if(actsUsed(o)>a0)return autoRep(o,"安撫",`民忠${old}→${c.loy}`,"魅力",o.m,xe)}
+ if(autoOn(c,"dev")&&canGold(BUDGET[rk(o)])){const cands=[];if((c.ind|0)<devCap(c,"ind"))cands.push(["ind",o.z,"智力"]);if(c.agri<devCap(c,"agri"))cands.push(["agri",o.p,"政治"]);if(c.com<devCap(c,"com"))cands.push(["com",o.p,"政治"]);if(c.def<devCap(c,"def"))cands.push(["def",o.w,"武力"]);cands.sort((a,b)=>b[1]-a[1]||((c[a[0]]|0)/Math.max(1,devCap(c,a[0])))-((c[b[0]]|0)/Math.max(1,devCap(c,b[0]))));for(const [t,st,sk] of cands){const a0=actsUsed(o),e0=o.exp|0,old=c[t]|0;doDev(o,c,t);const xe=(o.exp|0)-e0;if(actsUsed(o)>a0){const d=(c[t]|0)-old;return autoRep(o,`開發・${TNM[t]}`,`${old}→${c[t]}（${d>=0?"+":""}${d}）`,sk,st,xe)}break}}
+ if(autoOn(c,"train")&&c.train<100){const tc=trainCost(o);if(canGold(tc.g)&&c.food>=tc.f){const a0=actsUsed(o),e0=o.exp|0,old=c.train;doTrain(o,c);const xe=(o.exp|0)-e0;if(actsUsed(o)>a0)return autoRep(o,"訓練",`訓練度${old}→${c.train}`,"武力",o.w,xe)}}
  if(autoOn(c,"search")&&(!opts||opts.allowSearch!==false)){if(opts)opts.didSearch=true;const e0=o.exp|0;const raw=doSearch(o,c);const xe=(o.exp|0)-e0;const eff=raw.replace(/<[^>]+>/g,"").replace(new RegExp("^"+o.n.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")),"").replace(/（智力\d+）/,"").replace(/經驗\+\d+/g,"").trim();return autoRep(o,"搜索",eff||"完成","智力",o.z,xe)}
  return null} /* 無可用工作時不鎖定 o.done，留待玩家調用 */
 function autoCity(c){const lines=[];ensureAutoCmd(c);
  if(autoOn(c,"award")){const need=offsIn(c.id,0).filter(x=>!isLord(x)&&x.loy<100).sort((a,b)=>a.loy-b.loy);const got=[];for(const t of need){if(c.gold<50)break;c.gold-=50;const old=t.loy;t.loy=100;got.push(`${t.n} ${old}→100`)}if(got.length)lines.push(`<div>褒賞｜${got.join("・")}｜金−${got.length*50}</div>`)}
  const os=offsIn(c.id,0).filter(o=>!o.done);if(!os.length)return lines;
  const order=[...os].sort((a,b)=>(b.z+b.p+b.t+b.w+b.m)-(a.z+a.p+a.t+a.w+a.m));
- for(const o of order){if(o.done)continue;const opt={allowSearch:true};const line=autoTryOne(o,c,opt);if(line){lines.push(line)}else lines.push(`<div>${o.n}｜留待調用（${autoIdleReason(c)}）｜<span style="color:#ffd77a">未鎖定，可調遣</span></div>`)}
+ for(const o of order){while(!o.done){const opt={allowSearch:true};const line=autoTryOne(o,c,opt);if(line){lines.push(line)}else{if(actsUsed(o)===0)lines.push(`<div>${o.n}｜留待調用（${autoIdleReason(c)}）｜<span style="color:#ffd77a">未鎖定，可調遣</span></div>`);break}}}
  return lines}
 function autoRun(){const out=[];facCities(0).forEach(c=>{if(!c.auto)return;const idle=offsIn(c.id,0).filter(o=>!o.done);const needAward=autoOn(c,"award")&&offsIn(c.id,0).some(x=>!isLord(x)&&x.loy<100&&c.gold>=50);if(!idle.length&&!needAward)return;const n=idle.length;const l=autoCity(c);if(!l.length)return;out.push(`<div><b>${c.n}（自治・未指揮 ${n}人・${autoScopeTxt(c)}）</b></div>`);l.forEach(x=>out.push(x))});if(out.length)out.unshift("<div><b style=\"color:#ffd77a\">—— 未指揮武將・自治 ——</b></div>");return out}
 async function setAutoAll(on){if(!on){G.autoAll=false;facCities(0).forEach(c=>c.auto=false);render();toast("全部城市 自治 OFF");return}const sample=facCities(0)[0];if(!sample)return;const r=await autoConfig(sample);if(r==null||r=="off"){if(r=="off"){G.autoAll=false;facCities(0).forEach(c=>c.auto=false);render()}return}const cmd={...sample.autoCmd};G.autoAll=true;facCities(0).forEach(c=>{c.autoCmd={...cmd};c.auto=true});render();toast(`全部城市 自治 ON：${autoScopeTxt(sample)}`)}
@@ -2261,7 +2644,7 @@ function aiTurn(f,queue){const F=G.factions[f];if(!F.alive)return;const mine=fac
   const popLim=Math.max(3000,Math.floor((c.pop||0)*.08));
   const tgtTr=Math.min(popLim,adjP?Math.max(10000,Math.round(sustain*.95)):front?Math.max(7000,Math.round(sustain*.82)):Math.max(4000,Math.round(sustain*.55)));
   let cityPlots=0;
-  for(const o of [...os].sort((a,b)=>(b.t+b.z)-(a.t+a.z))){
+  for(const o of [...os].sort((a,b)=>(b.t+b.z)-(a.t+a.z))){for(let _aiAct=0;_aiAct<maxActs(o);_aiAct++){
    const B0=BUDGET[rk(o)],myDef=aiDefPow(c);let k=null;
    // 療傷：智≥80用神醫，智≥50用療傷
    if((c.wound||0)>=(front?150:400)&&o.z>=50){const lv=o.z>=80?2:1,cost=medCost(o,lv);if(c.gold>=cost){c.gold-=cost;const heal=applyWoundHeal(c,medHealPrev(o,c,lv));gainExp(o,XP.plot,o.z);st.heal++;if(lv==2)logMsg(`${o.n} 於${c.n}神醫 ${heal}`);continue}}
@@ -2307,7 +2690,7 @@ function aiTurn(f,queue){const F=G.factions[f];if(!F.alive)return;const mine=fac
    if(!k&&c.gold>=B0+50){k=c.food<needFood*2.2&&c.agri<devCap(c,"agri")?"agri":c.gold<600&&c.com<devCap(c,"com")?"com":front&&c.def<devCap(c,"def")&&(myDef<thr*1.8||adjP)?"def":(c.ind||0)<Math.min(c.agri,c.com)&&(c.ind||0)<devCap(c,"ind")&&R()<.55?"ind":c.agri<=c.com&&c.agri<devCap(c,"agri")?"agri":c.com<devCap(c,"com")?"com":c.def<devCap(c,"def")?"def":(c.ind||0)<devCap(c,"ind")?"ind":null}
    if(k){const st2=k=="loy"?o.m:k=="def"?o.w:isInd(k)?o.z:o.p;if(k!="loy"&&devNeedSk(c[k]|0,devCap(c,k))>st2)continue;const cap=k=="loy"?100:devCap(c,k);c.gold-=B0;const g=Math.min(cap-c[k],devPrev(o,c,k));c[k]+=g;gainExp(o,k=="loy"?XP.loy:XP.dev,st2)}
    else if(c.troops>0&&c.train<100){const old=c.train;c.train=Math.min(100,c.train+trainGain(o.w));gainExp(o,c.train>old?XP.train:XP.fail,o.w)}
-  }
+  }}
   // 登用在野／未發現武將（以最高魅力將執行，提高補員效率）
   if(os.length){
    const fr=G.offs.find(x=>!x.dead&&x.c==c.id&&!x.fired&&(x.st=="free"||x.st=="hidden"));
@@ -2465,7 +2848,7 @@ async function endTurn(){if(ending)return;ending=true;$("#bEnd").disabled=true;t
   if(newM&&G.month==7){const g=foodInc(c);c.food+=g;if(c.f==0)rep.push(`${c.n} 糧+${g}`)}
   c.food-=foodUse(c); /* 每旬耗糧＝(兵+傷×0.5+馬×2)/180×2.6 */if(c.food<0){c.food=0;c.troops=Math.floor(c.troops*.9);if(c.f==0)rep.push(`${c.n} 缺糧，士兵逃亡！`)}
   if(c.f>=0&&c.loy<100&&R()<.1)c.loy++});
- schoolTick(rep);gearDecayTick(rep);if(newM){payroll(rep);syncOffices();G.factions.forEach((F,f)=>{if(f>0&&F.alive)autoAppointOffices(f,{mode:"reopt"})})}woundNeglectTick();riotTick(rep);popTick(rep);gatherFree(rep);{const pl=promoList();if(pl.length){rep.push("📜 可晉升（至「人事」批准）：");pl.forEach(o=>rep.push(`　${o.n} → ${RANKS[Math.min(9,rk(o)+1)]||"?"}`))}}G.offs.forEach(o=>{o.done=false;if(o.st=="serve"&&o.f>=0&&!isLord(o)&&o.loy<(o.f==0?25:35)&&R()<.1/3){if(o.f==0)rep.push(`⚠️ ${o.n} 不滿待遇，出奔下野`);revokeItem(o,true);o.f=-1;o.st="free";logMsg(`${o.n} 出奔下野`)}});schClean();schBusy();devJobsTick(rep);techJobsTick(rep);awardJobsTick(rep);
+ schoolTick(rep);gearDecayTick(rep);if(newM){payroll(rep);syncOffices();G.factions.forEach((F,f)=>{if(f>0&&F.alive)autoAppointOffices(f,{mode:"reopt"})})}woundNeglectTick();riotTick(rep);popTick(rep);gatherFree(rep);{const pl=promoList();if(pl.length){rep.push("📜 可晉升（至「人事」批准）：");pl.forEach(o=>rep.push(`　${o.n} → ${RANKS[Math.min(9,rk(o)+1)]||"?"}`))}}G.offs.forEach(o=>{resetAct(o);if(o.st=="serve"&&o.f>=0&&!isLord(o)&&o.loy<(o.f==0?25:35)&&R()<.1/3){if(o.f==0)rep.push(`⚠️ ${o.n} 不滿待遇，出奔下野`);revokeItem(o,true);o.f=-1;o.st="free";logMsg(`${o.n} 出奔下野`)}});schClean();schBusy();devJobsTick(rep);techJobsTick(rep);awardJobsTick(rep);
  checkFactions();await titleTick();save("auto");render();
  if(!facCities(0).length){await modal("遊戲結束",`${fname(0)}軍已無城池……天下大勢已去。`,[{t:"回到標題",v:1}]);location.reload();return}
  if(facCities(0).length==G.cities.length){if(G.uniTurn==null){G.uniTurn=G.year*36+(G.month-1)*3+(G.xun||0);G.uniYear=G.year}if(!G.unifiedAck){const _u=await modal("天下統一！",`${G.year}年，${fname(0)}終於一統天下，開創太平盛世！<br>是否結束遊戲？`,[{t:"繼續",v:0},{t:"結束",v:1,cls:"pri"}]);if(_u){await showVictory(true);return}G.unifiedAck=true;save("auto");render()}}else if(G.unifiedAck){G.unifiedAck=false;G.uniTurn=null;G.uniYear=null;render()}
@@ -2915,7 +3298,7 @@ function stEl(cols,rows,o={}){let key=o.sort??null,dir=o.dir||-1,flt=o.filters?o
 function sortTable(title,cols,rows,onRow,filters,extra,opt={}){return modal(title,stEl(cols,rows,{onRow,filters,...opt}),[...(extra||[]),{t:"關閉",v:null}])}
 const AVCOLS=["#e8b86d","#7ec8e3","#a8d08d","#f0a0a0","#c9a0e8","#f0d070","#90d0c0","#e0a070"];
 function avHtml(o){let h=0;const n=o.n||"?";for(let i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))>>>0;return`<span class="av" style="background:${AVCOLS[h%AVCOLS.length]}" aria-hidden="true">${n[0]}</span>`}
-function offRowHtml(o,mine){const od=officeOf(o);const tags=[od?`<span class="tag" style="background:#5a3a12;color:#ffd77a;max-width:96px" title="${od.n}（${RANKS[od.rk]}・${SKN[od.sk]}+${od.b}）">${od.n}</span>`:"",...its(o).map(x=>`<span class="tag">${x.n}</span>`),G&&schIn(o)?`<span class="tag">太學${schRole(o)}</span>`:"",mine&&o.done?'<span class="tag">已行動</span>':""].filter(Boolean).join("");
+function offRowHtml(o,mine){const od=officeOf(o);const tags=[mine&&maxActs(o)>1?actBadge(o):(mine&&o.done?'<span class="tag">已行動</span>':""),od?`<span class="tag" style="background:#5a3a12;color:#ffd77a;max-width:96px" title="${od.n}（${RANKS[od.rk]}・${SKN[od.sk]}+${od.b}）">${od.n}</span>`:"",G&&schIn(o)?`<span class="tag">太學${schRole(o)}</span>`:"",...its(o).map(x=>`<span class="tag">${x.n}</span>`)].filter(Boolean).join("");
  return`<div class="orow rk${rk(o)} ${o.done&&mine?"done":""}">${avHtml(o)}<span class="nm">${o.n}${isLord(o)?"👑":""}</span><span class="tag rk">${rkDisp(o)}</span><span class="stn">${stat(o,"t")}</span><span class="stn">${stat(o,"w")}</span><span class="stn">${stat(o,"z")}</span><span class="stn">${stat(o,"p")}</span><span class="stn">${stat(o,"m")}</span><span class="stn">${o.loy}</span><span class="tags">${tags}</span></div>`}
 function offHeadHtml(){return`<div class="ohd"><span class="sp">頭</span>${OSORT.map((x,i)=>`<button onclick="psort(${i})" class="${PS.k===i?"pri":""}">${x[0]}${PS.k===i?(PS.d<0?"▼":"▲"):""}</button>`).join("")}<span class="sp">狀</span></div>`}
 let PS={k:null,d:-1};function psort(i){if(PS.k===i)PS.d=-PS.d;else{PS.k=i;PS.d=-1}render()}
