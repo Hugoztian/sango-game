@@ -1824,8 +1824,47 @@ async function haremMarryView(){
  toast("已迎娶 "+w.n+"，冊封為「"+consortTitle(w)+"」！");
  render();
 }
+async function haremPickerView(){
+ while(true){
+  const H=haremState();
+  const sorted=H.w.slice().sort((a,b)=>a.slot-b.slot);
+  const box=document.createElement("div");
+  const hdr=document.createElement("div");
+  hdr.style.cssText="font-size:11px;line-height:1.25;padding:3px 6px;margin-bottom:4px;background:#2b1c0d;border:1px solid #553;border-radius:5px;display:flex;justify-content:space-between;align-items:center";
+  hdr.innerHTML='<span>本旬侍寢 <b>'+H.usedXun+'/'+HAREM_MAX_XUN+'</b>　｜　後宮 <b>'+sorted.length+'</b>人</span><span style="opacity:.75">'+(H.usedXun>=HAREM_MAX_XUN?'本旬次數已用盡':'點選妃子侍寢')+'</span>';
+  box.appendChild(hdr);
+  const grid=document.createElement("div");
+  grid.id="hPickGrid";
+  grid.style.cssText="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;max-height:72vh;overflow-y:auto";
+  if(!sorted.length){
+   grid.style.display="block";
+   grid.innerHTML='<div style="opacity:.75;padding:12px;text-align:center;font-size:12px">後宮尚空。</div>';
+  }else{
+   sorted.forEach(w=>{
+    const ca=canAttend(w),elig=ca.ok&&H.usedXun<HAREM_MAX_XUN;
+    const sons=consortSons(w.n);
+    const mark=(w.preg&&w.preg.known)?'<span style="color:#ff9ad5">·孕</span>':((w.recUntil&&nowXun()<w.recUntil)?'<span style="color:#f99">·休</span>':'');
+    const b=document.createElement("button");
+    b.type="button";
+    b.className="hPickChip";
+    b.disabled=!elig;
+    b.style.cssText="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px 2px;min-height:0;line-height:1.12;text-align:center;border-radius:4px;width:100%;overflow:hidden;"+(elig?"":"opacity:0.4;filter:grayscale(0.6);cursor:not-allowed");
+    b.innerHTML='<span style="font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">'+w.n+'</span>'
+     +'<span style="font-size:9px;opacity:.82;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">'+consortTitle(w)+mark+'</span>'
+     +(sons.length?'<span style="font-size:8.5px;color:#ffd77a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">'+sons.map(s=>s.n).join("、")+'</span>':'');
+    if(elig)b.onclick=()=>{ttsUnlock();modal.close({a:"attend",w})};
+    grid.appendChild(b);
+   });
+  }
+  box.appendChild(grid);
+  const act=await modal("选妃",box,[{t:"關閉",v:null}]);
+  if(!act)return;
+  if(act.a==="attend")await doAttend(act.w,false);
+ }
+}
 async function haremView(){
  if(!myLord()){toast("目前無君主");return}
+ let savedScroll=0;
  while(true){
   const H=haremState(),t=ttier(0),cap=haremCap(t);
   const isFirst=!H.w.length,cost=isFirst?HAREM_COST_MAIN:HAREM_COST_CONC;
@@ -1836,6 +1875,7 @@ async function haremView(){
   const box=document.createElement("div");
   box.innerHTML='<div class="harem-hdr">爵位：<b>'+titleName(0)+'</b>　｜　後宮 <b>'+H.w.length+'/'+cap+'</b>　｜　本旬侍寢 <b>'+H.usedXun+'/'+HAREM_MAX_XUN+'</b>　｜　子嗣 <b>'+(G.children||[]).length+'/34</b></div>'
    +'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">'
+   +'<button type="button" id="hPick" class="pri"'+(H.w.length?'':' disabled')+'>选妃</button>'
    +'<button type="button" id="hMarry" class="pri"'+(marryOk?'':' disabled title="'+marryDis+'"')+'>娶妻納妾（'+cost+'金）</button>'
    +'<button type="button" id="hRankNow">立即自動排位</button>'
    +'<button type="button" id="hKids">子嗣一覽（'+(G.children||[]).length+'）</button>'
@@ -1851,17 +1891,19 @@ async function haremView(){
    +'<label><input type="checkbox" id="tTts"'+(ttsIsEnabled()?' checked':'')+'> 侍寢配音</label>'
    +'</div>'
    +'<div id="hList" style="max-height:46vh;overflow-y:auto"></div>';
+  const hl=box.querySelector("#hList");
+  const go=v=>{savedScroll=hl.scrollTop;modal.close(v)};
   box.querySelector("#tAutoAt").onchange=e=>{H.autoAttend=e.target.checked};
-  box.querySelector("#tAutoRk").onchange=e=>{H.autoRank=e.target.checked;if(H.autoRank){haremAutoRank(true);modal.close({a:"refresh"})}};
+  box.querySelector("#tAutoRk").onchange=e=>{H.autoRank=e.target.checked;if(H.autoRank){haremAutoRank(true);go({a:"refresh"})}};
   box.querySelector("#tKeepQ").onchange=e=>{H.keepQueen=e.target.checked};
   box.querySelector("#tNoPop").onchange=e=>{H.noPopup=e.target.checked};
   box.querySelector("#tTts").onchange=e=>{ttsUnlock();if(e.target.checked&&!ttsRefreshVoices().length){e.target.checked=false;toast("裝置未偵測到中文語音");return}const c=ttsCfg();c.enabled=e.target.checked;ttsSaveCfg(c);if(!c.enabled)ttsStop()};
-  box.querySelector("#hMarry").onclick=()=>modal.close({a:"marry"});
-  box.querySelector("#hRankNow").onclick=()=>{haremAutoRank(false);modal.close({a:"refresh"})};
-  box.querySelector("#hKids").onclick=()=>modal.close({a:"kids"});
-  box.querySelector("#hGrid").onclick=()=>modal.close({a:"grid"});
-  box.querySelector("#hVoice").onclick=()=>modal.close({a:"voice"});
-  const hl=box.querySelector("#hList");
+  box.querySelector("#hPick").onclick=()=>go({a:"pick"});
+  box.querySelector("#hMarry").onclick=()=>go({a:"marry"});
+  box.querySelector("#hRankNow").onclick=()=>{haremAutoRank(false);go({a:"refresh"})};
+  box.querySelector("#hKids").onclick=()=>go({a:"kids"});
+  box.querySelector("#hGrid").onclick=()=>go({a:"grid"});
+  box.querySelector("#hVoice").onclick=()=>go({a:"voice"});
   const sorted=H.w.slice().sort((a,b)=>a.slot-b.slot);
   if(!sorted.length){
    hl.innerHTML='<div style="opacity:.75;padding:12px;text-align:center">後宮尚空，請點擊上方「娶妻納妾」迎娶正室。</div>';
@@ -1879,7 +1921,6 @@ async function haremView(){
      +'<div class="hSons" style="margin-top:3px;font-size:11px"></div>'
      +'<div style="display:flex;gap:5px;margin-top:5px;flex-wrap:wrap">'
      +'<button type="button" class="bAt pri" style="padding:3px 9px;font-size:12px"'+((!ca.ok||H.usedXun>=HAREM_MAX_XUN)?' disabled':'')+'>侍寢</button>'
-     +'<button type="button" class="bQk" style="padding:3px 9px;font-size:12px"'+((!ca.ok||H.usedXun>=HAREM_MAX_XUN)?' disabled':'')+'>速寝</button>'
      +'<button type="button" class="bTi" style="padding:3px 9px;font-size:12px">冊封</button>'
      +'<button type="button" class="bBi" style="padding:3px 9px;font-size:12px">列傳</button>'
      +'</div>';
@@ -1889,27 +1930,27 @@ async function haremView(){
      sons.forEach(s=>{
       const sp=document.createElement("span");
       sp.className="harem-chip";sp.textContent=s.n+(s.debuted?"(出仕)":"");
-      sp.onclick=()=>modal.close({a:"son",ch:s});
+      sp.onclick=()=>go({a:"son",ch:s});
       hs.appendChild(sp);
      });
     }else{
      hs.innerHTML='<span style="opacity:.55">尚無子嗣</span>';
     }
-    row.querySelector(".bAt").onclick=()=>{ttsUnlock();modal.close({a:"attend",w})};
-    row.querySelector(".bQk").onclick=()=>modal.close({a:"quick",w});
-    row.querySelector(".bTi").onclick=()=>modal.close({a:"title",w});
-    row.querySelector(".bBi").onclick=()=>modal.close({a:"bio",w});
+    row.querySelector(".bAt").onclick=()=>{ttsUnlock();go({a:"attend",w})};
+    row.querySelector(".bTi").onclick=()=>go({a:"title",w});
+    row.querySelector(".bBi").onclick=()=>go({a:"bio",w});
     hl.appendChild(row);
    });
   }
+  requestAnimationFrame(()=>{hl.scrollTop=savedScroll});
   const act=await modal("後宮",box,[{t:"關閉",v:null}]);
   if(!act)return;
-  if(act.a==="marry")await haremMarryView();
+  if(act.a==="pick")await haremPickerView();
+  else if(act.a==="marry")await haremMarryView();
   else if(act.a==="kids")await haremChildrenView();
   else if(act.a==="grid")await haremOverallGridView();
   else if(act.a==="voice")await haremVoiceSettingsView();
   else if(act.a==="attend")await doAttend(act.w,false);
-  else if(act.a==="quick")await doAttend(act.w,false,true);
   else if(act.a==="title")await haremTitleView(act.w);
   else if(act.a==="bio")await haremBioView(act.w);
   else if(act.a==="son")await childDetailView(act.ch);
